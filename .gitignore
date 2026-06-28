@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.*   # Covers .env.local, .env.production etc.
+backend/.env
+
+# Logs
+logs/
+*.log
+
+# OS system files
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+dist/
+build/
+
+# IDE/editor configs
+.vscode/
+.idea/
