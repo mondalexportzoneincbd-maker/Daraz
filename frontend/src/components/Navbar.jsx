@@ -1377,6 +1377,14 @@ const DarazNavbar = () => {
                         >
                           Search Sellers
                         </Link>
+                        <Link
+                          to="/my-account/membership"
+                          className={`block px-3 lg:px-4 py-1.5 lg:py-2 text-xs lg:text-sm hover:bg-orange-50 hover:text-orange-600 ${theme === 'dark' ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-700'
+                            }`}
+                          onClick={() => setDropdownOpen(false)}
+                        >
+                          Premium Membership
+                        </Link>
                         {!isSellerStatusLoading && !sellerStatus && (
                           <button
                             onClick={handleBecomeSeller}

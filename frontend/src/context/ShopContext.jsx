@@ -121,6 +121,7 @@ const ShopContextProvider = ({ children }) => {
   const [lastFreeShippingFetch, setLastFreeShippingFetch] = useState(0);
   const isFetchingRef = useRef(false);
   const csrfTokenRef = useRef("");
+  const refreshPromiseRef = useRef(null);
   const isFetchingLoginHistoryRef = useRef(false);
   const loginHistoryCooldownUntilRef = useRef(0);
 
@@ -336,11 +337,22 @@ const ShopContextProvider = ({ children }) => {
           originalRequest._retry = true;
           try {
             setRefreshingToken(true);
-            const refreshRes = await axios.post(`${backendUrl}/api/user/auth/refresh`, {}, { withCredentials: true });
+            if (!refreshPromiseRef.current) {
+              refreshPromiseRef.current = axios
+                .post(`${backendUrl}/api/user/auth/refresh`, {}, { withCredentials: true })
+                .finally(() => {
+                  refreshPromiseRef.current = null;
+                });
+            }
+            const refreshRes = await refreshPromiseRef.current;
             if (refreshRes.data.success) {
               if (refreshRes.data.token) {
                 setToken(refreshRes.data.token);
                 localStorage.setItem("token", refreshRes.data.token);
+                originalRequest.headers = {
+                  ...(originalRequest.headers || {}),
+                  Authorization: `Bearer ${refreshRes.data.token}`,
+                };
               }
               return axios(originalRequest);
             }
@@ -432,7 +444,14 @@ const ShopContextProvider = ({ children }) => {
   const refreshToken = async () => {
     try {
       setRefreshingToken(true);
-      const res = await axios.post(`${backendUrl}/api/user/auth/refresh`, {}, { withCredentials: true });
+      if (!refreshPromiseRef.current) {
+        refreshPromiseRef.current = axios
+          .post(`${backendUrl}/api/user/auth/refresh`, {}, { withCredentials: true })
+          .finally(() => {
+            refreshPromiseRef.current = null;
+          });
+      }
+      const res = await refreshPromiseRef.current;
       if (res.data.success) {
         if (res.data.token) {
           setToken(res.data.token);
