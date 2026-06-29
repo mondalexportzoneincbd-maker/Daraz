@@ -65,7 +65,7 @@ const getProductReviews = async (req, res) => {
 
         const reviews = await reviewModel
             .find({ productId, ...visibilityFilter })
-            .populate("userId", "name role hasVerifiedBadge profileImage avatar")
+            .populate("userId", "name role hasVerifiedBadge verifiedBuyerBadge profileImage avatar deliveredOrdersCount customerBadge customerMembershipBadge")
             .sort({ helpfulCount: -1, createdAt: -1 });
 
         res.json({

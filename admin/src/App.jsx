@@ -33,6 +33,7 @@ import AdminAccounts from "./pages/AdminAccounts";
 import { AdminNotificationProvider } from './context/AdminNotificationContext';
 import Dashboard from './pages/Dashboard';
 import JobApplications from "./pages/JobApplications";
+import MembershipReviews from "./pages/MembershipReviews";
 
 const App = () => {
   const [token, setToken] = useState(
@@ -105,6 +106,7 @@ const App = () => {
               <Route path="chat" element={<Chat />} />
               <Route path="withdrawals" element={<AdminWithdrawals token={token} />} />
               <Route path="promotions-banners" element={<ManagePromotionsBanners token={token} />} />
+              <Route path="membership-reviews" element={<MembershipReviews token={token} />} />
               <Route path="customer-review" element={<CustomerReview token={token} />} />
               <Route path="fraud-detection" element={<FraudDetection token={token} />} />
               <Route path="sponsored-ads" element={<SponsoredAdsAdmin />} />
