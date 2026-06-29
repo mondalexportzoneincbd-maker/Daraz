@@ -270,7 +270,7 @@ const Sidebar = ({ isOpen, closeSidebar, setToken }) => {
       description: "Manage platform users",
       items: [
         { to: "user-information", label: "User Information", icon: <IoPeopleOutline size={14} /> },
-        { to: "verification-requests", label: "Verification Requests", badge: "5", icon: <MdOutlineVerified size={14} /> },
+        { to: "membership-reviews", label: "Membership Requiest", badge: "5", icon: <MdOutlineVerified size={14} /> },
         { to: "ban-unban", label: "Ban / Unban Users", icon: <MdBlock size={14} /> },
         { to: "unlock-users", label: "Unlock Users", icon: <MdLockOpen size={14} /> },
       ]

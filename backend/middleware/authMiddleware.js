@@ -52,7 +52,13 @@ export const verifyTempToken = async (req, res, next) => { // <-- async added
     req.userId = user._id.toString(); // explicit userId for controllers
     next();
   } catch (err) {
-    console.error("Auth Middleware Error:", err.message);
+    if (err.name === "TokenExpiredError") {
+      console.info("Auth Middleware: temporary token expired");
+    } else if (err.name === "JsonWebTokenError") {
+      console.warn("Auth Middleware: invalid temporary token");
+    } else {
+      console.error("Auth Middleware Error:", err.message);
+    }
     return res.status(401).json({ success: false, message: "Invalid or expired token" });
   }
 };

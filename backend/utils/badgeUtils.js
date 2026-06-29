@@ -39,7 +39,7 @@ export const getUserBadges = (user = {}) => {
         badges.push({ key: 'customer', label: labels[flags.customerBadge] || 'Customer', variant: flags.customerBadge, type: 'customer' });
     }
 
-    if (flags.verifiedBuyer) badges.push({ key: 'verifiedBuyer', label: 'Verified Buyer' });
+    
     if (flags.admin) badges.push({ key: 'admin', label: 'Admin' });
 
     return { flags, badges };
