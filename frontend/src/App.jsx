@@ -46,6 +46,7 @@ import NotificationsPage from './pages/NotificationsPage';
 import NotificationDetails from './pages/NotificationDetails';
 import RecentLogins from './pages/RecentLogins';
 import FlashSale from './pages/FlashSale';
+import Membership from './pages/Membership';
 
 const App = () => {
   const { userLoading, setTheme } = useContext(ShopContext);
@@ -146,6 +147,7 @@ const App = () => {
           <Route path="/my-account/profile" element={<PrivateRoute element={<MyProfile />} />} />
           <Route path="/my-account/vouchers" element={<PrivateRoute element={<CouponSection />} />} />
           <Route path="/my-account/loyalty-badge" element={<RequestBadge />} />
+          <Route path="/my-account/membership" element={<PrivateRoute element={<Membership />} />} />
           <Route path="/my-account/wishlist" element={<PrivateRoute element={<Wishlist />} />} />
           <Route path="/my-account/wallet" element={<PrivateRoute element={<Wallet />} />} />
           <Route path="/my-account/affiliate" element={<PrivateRoute element={<AffiliateDashboard />} />} />

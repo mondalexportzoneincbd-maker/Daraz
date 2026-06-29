@@ -59,6 +59,7 @@ import { MdKeyboardArrowDown, MdVerified, MdStorefront } from "react-icons/md";
 import { FaUserCircle, FaStore, FaRegHandshake, FaRegFilePdf, FaRegImage } from "react-icons/fa";
 import { motion, AnimatePresence } from "framer-motion";
 import DeliverToSelector from "./DeliverToSelector";
+import UserBadges from "./UserBadges";
 
 // Seller Status Badge Component - Responsive
 const SellerStatusBadge = ({ status, isMobile = false }) => {
@@ -210,6 +211,9 @@ const MobileMenu = ({ isOpen, onClose, categories, user, sellerStatus, sellerDel
                     <p className={`text-xs truncate ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>
                       {user.email}
                     </p>
+                    {user?.badges?.length > 0 && (
+                      <UserBadges badges={user.badges} compact className="mt-1.5" />
+                    )}
                     {sellerStatus && (
                       <div className="mt-1.5">
                         <SellerStatusBadge status={sellerStatus} isMobile={true} />
@@ -1320,6 +1324,7 @@ const DarazNavbar = () => {
                   <span className={`hidden text-xs font-medium lg:inline ${currentTheme.textSecondary}`}>
                     {user ? (user.name?.split(' ')[0] || 'Account') : "Account"}
                   </span>
+                  {user?.badges?.length > 0 && <UserBadges badges={user.badges} compact />}
                   <IoChevronDown size={12} className={`hidden lg:block transition-transform ${dropdownOpen ? "rotate-180" : ""
                     } ${currentTheme.textSecondary}`} />
                 </button>

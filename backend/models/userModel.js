@@ -33,6 +33,8 @@ const userSchema = new mongoose.Schema(
     dateOfBirth: { type: Date },
     address: { type: String, required: false },
     deliveredOrdersCount: { type: Number, default: 0 },
+    customerBadge: { type: String, enum: ['standard', 'regular'], default: 'standard' },
+    customerMembershipBadge: { type: String, enum: ['gold', 'platinum', 'diamond', 'vip', ''], default: '' },
     verifiedBuyerBadge: { type: Boolean, default: false },
     verificationRequested: { type: Boolean, default: false },
     deliveredProductCount: { type: Number, default: 0 },

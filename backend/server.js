@@ -40,6 +40,7 @@ import locationProductsRouter from './routes/locationProductsRoute.js';
 import shippingInfoRouter from './routes/shippingInfoRoute.js';
 import dynamicProductRouter from './routes/dynamicProductRoute.js';
 import systemRouter from './routes/systemRoute.js';
+import membershipRouter from './routes/membershipRoutes.js';
 import { ensureDefaultCategories } from './controllers/categoryController.js';
 // Import Visitor Models
 import { VisitorSession, VisitorStats } from './models/Visitor.js';
@@ -516,6 +517,7 @@ app.use('/api/size', sizeRouter);
 app.use("/api/payment", paymentRouter);
 app.use('/api/chat', chatRouter);
 app.use('/api/seller', sellerRoutes);
+app.use('/api/membership', membershipRouter);
 app.use('/api/category', categoryRouter);
 app.use('/api/catalog', catalogRouter);
 app.use('/api/categories', categoryRouter);
