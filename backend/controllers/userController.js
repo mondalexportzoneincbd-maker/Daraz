@@ -645,9 +645,11 @@ const logoutOtherDevices = async (req, res) => {
         if (!user) return res.status(404).json({ message: 'User not found' });
 
         user.tokenVersion = (user.tokenVersion || 0) + 1;
+        const token = createToken(user._id, user.tokenVersion);
+        addSessionToken(user, token);
         await user.save();
 
-        const token = createToken(user._id, user.tokenVersion);
+        
         const isProduction = process.env.NODE_ENV === "production";
 
         res.cookie("token", token, {
@@ -1230,9 +1232,11 @@ const verifyEmail = async (req, res) => {
         user.isAccountVerified = true;
         user.verifyOtp = undefined;
         user.verifyOtpExpireAt = undefined;
+        const token = createToken(user._id, user.tokenVersion, "7d");
+        addSessionToken(user, token);
         await user.save();
 
-        const token = createToken(user._id, user.tokenVersion, "7d");
+        
         const isProduction = process.env.NODE_ENV === "production";
         res.cookie("token", token, {
             httpOnly: true,
@@ -2358,9 +2362,10 @@ const verify2FA = async (req, res) => {
         }
         user.twoFactorOtp = '';
         user.twoFactorOtpExpireAt = 0;
+        const token = createToken(user._id, user.tokenVersion, '7d');
+        addSessionToken(user, token);
         await user.save();
 
-        const token = createToken(user._id, user.tokenVersion, '7d');
         const isProduction = process.env.NODE_ENV === 'production';
         res.cookie('token', token, {
             httpOnly: true,
@@ -2783,9 +2788,11 @@ const verifyAccount = async (req, res) => {
         user.isAccountVerified = true;
         user.otp = undefined;
         user.otpExpires = undefined;
+        const token = createToken(user._id, user.tokenVersion);
+        addSessionToken(user, token);
         await user.save();
 
-        const token = createToken(user._id, user.tokenVersion);
+        
         const isProduction = process.env.NODE_ENV === "production";
         res.cookie("token", token, {
             httpOnly: true,
