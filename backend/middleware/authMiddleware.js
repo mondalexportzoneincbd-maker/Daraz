@@ -21,9 +21,7 @@ export const verifyTempToken = async (req, res, next) => { // <-- async added
     if (!token && req.body?.token) {
       token = req.body.token;
     }
-    if (!token && req.cookies?.token) {
-      token = req.cookies.token;
-    }
+    
 
     if (!token) {
       return res.status(401).json({ success: false, message: "Unauthorized: No token provided" });

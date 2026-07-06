@@ -26,7 +26,7 @@ const Login = () => {
   const { theme } = useContext(ShopContext); // Get theme from context
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [currentState, setCurrentState] = useState('Login');
-  const { backendUrl, fetchUserProfile, user, setToken, refreshingToken, addOrUpdateAccount, accounts } = useContext(ShopContext);
+  const { backendUrl, fetchUserProfile, user, setToken, setUser, refreshingToken, addOrUpdateAccount, accounts } = useContext(ShopContext);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -295,8 +295,13 @@ const Login = () => {
       // Handle 2FA (if required)
       if (responseData.twoFactorRequired === true && responseData.token) {
 
-        // Store the temporary token separately to avoid full auth before verification
+        // Store the temporary token separately to avoid full auth before verification.
+        // Clear any previous full-session token so the 2FA screen cannot briefly
+        // show or fetch data for another account while this challenge is pending.
+        localStorage.removeItem("token");
         localStorage.setItem("twofa_token", responseData.token);
+        setToken(null);
+        setUser(null);
         toast.info('Enter the 6-digit code sent to your email');
         navigate('/auth/verify-email?twofa=1', { replace: true });
         return;
@@ -450,21 +455,12 @@ const Login = () => {
             <div className="max-w-md mx-auto">
               {/* Header */}
               <div className="mb-10 text-center">
-                {!!accounts?.length && (
-                  <button
-                    type="button"
-                    onClick={() => navigate('/auth/recent-logins')}
-                    className={`mb-5 inline-flex items-center gap-2 text-sm font-medium ${theme === 'dark' ? 'text-gray-300 hover:text-white' : 'text-gray-600 hover:text-gray-900'}`}
-                  >
-                    <AiOutlineArrowLeft />
-                    Back to recent accounts
-                  </button>
-                )}
+                
                 <div className="flex justify-center mb-4">
                   <img
                     src="/image/Oikkora.png"
                     alt="Oikkora Global"
-                    className="h-16 w-auto object-contain"
+                    className="object-contain w-auto h-16"
                   />
                 </div>
                 <h2 className={`mb-2 text-2xl font-bold ${themeStyles.text.title}`}>
