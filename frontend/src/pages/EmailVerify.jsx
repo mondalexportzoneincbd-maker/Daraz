@@ -26,7 +26,7 @@ const VerifyEmail = () => {
   const [otpSent, setOtpSent] = useState(false);
 
   const navigate = useNavigate();
-  const { backendUrl, token, setToken, fetchUserProfile } = useContext(ShopContext);
+  const { backendUrl, token, setToken, setUser, fetchUserProfile } = useContext(ShopContext);
 
   // Theme-specific styles with responsive adjustments
   const themeStyles = {
@@ -247,7 +247,8 @@ const VerifyEmail = () => {
       const API = getAuthAPI();
 
       const url = isTwoFA ? '/api/user/2fa/verify' : '/api/user/verify-account';
-      const response = await API.post(url, { otp: otpValue });
+      const twofaToken = isTwoFA ? localStorage.getItem('twofa_token') : '';
+      const response = await API.post(url, isTwoFA ? { otp: otpValue, token: twofaToken } : { otp: otpValue });
 
       toast.success(response.data.message || 'Email verified successfully!');
 
@@ -262,9 +263,16 @@ const VerifyEmail = () => {
         setToken(verifiedToken);
         localStorage.setItem('token', verifiedToken);
       }
+
+      if (isTwoFA && response.data?.user) {
+        setUser(response.data.user);
+      }
+
       localStorage.removeItem('twofa_token');
 
-      await fetchUserProfile();
+      if (!isTwoFA || !response.data?.user) {
+        await fetchUserProfile();
+      }
       navigate('/', { replace: true });
     } catch (error) {
       console.error('❌ Verification error:', error);

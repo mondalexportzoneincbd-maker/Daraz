@@ -649,7 +649,7 @@ const logoutOtherDevices = async (req, res) => {
         addSessionToken(user, token);
         await user.save();
 
-        
+
         const isProduction = process.env.NODE_ENV === "production";
 
         res.cookie("token", token, {
@@ -1236,7 +1236,7 @@ const verifyEmail = async (req, res) => {
         addSessionToken(user, token);
         await user.save();
 
-        
+
         const isProduction = process.env.NODE_ENV === "production";
         res.cookie("token", token, {
             httpOnly: true,
@@ -2375,7 +2375,23 @@ const verify2FA = async (req, res) => {
             path: '/',
         });
 
-        return res.json({ success: true, message: '2FA verified successfully', token });
+        return res.json({
+            success: true,
+            message: '2FA verified successfully',
+            token,
+            user: {
+                _id: user._id,
+                name: user.name,
+                email: user.email,
+                phone: user.phone,
+                isAccountVerified: user.isAccountVerified,
+                membershipTier: user.membershipTier,
+                customerBadge: user.customerBadge,
+                customerMembershipBadge: user.customerMembershipBadge,
+                customerId: user.customerId,
+                twoFactorEnabled: user.twoFactorEnabled,
+            },
+        });
     } catch (error) {
         console.error('2FA verify error:', error);
         return res.status(500).json({ success: false, message: 'Verification failed' });
@@ -2792,7 +2808,7 @@ const verifyAccount = async (req, res) => {
         addSessionToken(user, token);
         await user.save();
 
-        
+
         const isProduction = process.env.NODE_ENV === "production";
         res.cookie("token", token, {
             httpOnly: true,
