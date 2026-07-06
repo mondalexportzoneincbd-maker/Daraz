@@ -268,7 +268,7 @@ const LatestCollection = () => {
           </div>
 
           <h2 className={`text-3xl font-bold mb-3 ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
-            Latest Collection
+            Letest Collection
           </h2>
 
           <p className={`max-w-2xl mx-auto ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
