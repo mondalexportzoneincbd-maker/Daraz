@@ -73,16 +73,8 @@ const ShopContextProvider = ({ children }) => {
     const savedToken = localStorage.getItem("token");
     return savedToken || null;
   });
-  const [accounts, setAccounts] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("accounts") || "[]"); } catch { return []; }
-  });
-  const [activeAccount, setActiveAccount] = useState(() => localStorage.getItem("activeAccount") || null);
   const [refreshingToken, setRefreshingToken] = useState(false);
-  const activeToken = useMemo(() => {
-    if (!activeAccount) return token;
-    const active = accounts.find((acc) => acc.userId === activeAccount);
-    return active?.token || token;
-  }, [accounts, activeAccount, token]);
+  const activeToken = useMemo(() => token, [token]);
   const [notifications, setNotifications] = useState([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [notificationPreferences, setNotificationPreferences] = useState({
@@ -122,8 +114,6 @@ const ShopContextProvider = ({ children }) => {
   const isFetchingRef = useRef(false);
   const csrfTokenRef = useRef("");
   const refreshPromiseRef = useRef(null);
-  const isFetchingLoginHistoryRef = useRef(false);
-  const loginHistoryCooldownUntilRef = useRef(0);
 
   // ✅ MODIFIED: Listen for system theme changes but don't auto-apply
   useEffect(() => {
@@ -276,8 +266,6 @@ const ShopContextProvider = ({ children }) => {
   }, [recommendedSize]);
 
   const [referralInfo, setReferralInfo] = useState(null);
-  const [loginHistory, setLoginHistory] = useState([]);
-
 
   const ensureCsrfToken = async () => {
     if (csrfTokenRef.current) return csrfTokenRef.current;
@@ -383,14 +371,6 @@ const ShopContextProvider = ({ children }) => {
     };
   }, [backendUrl, activeToken, navigate, selectedLocation]);
 
-  useEffect(() => {
-    localStorage.setItem("accounts", JSON.stringify(accounts));
-  }, [accounts]);
-
-  useEffect(() => {
-    if (activeAccount) localStorage.setItem("activeAccount", activeAccount);
-    else localStorage.removeItem("activeAccount");
-  }, [activeAccount]);
 
   useEffect(() => {
     if (token) {
@@ -402,27 +382,6 @@ const ShopContextProvider = ({ children }) => {
       setUserLoading(false);
     }
   }, [token]);
-
-  const addOrUpdateAccount = useCallback((account) => {
-    if (!account?.userId || !account?.token) return;
-    setAccounts((prev) => [account, ...prev.filter((item) => item.userId !== account.userId)]);
-    setActiveAccount(account.userId);
-    setToken(account.token);
-  }, []);
-
-  const switchAccount = useCallback((userId) => {
-    const account = accounts.find((item) => item.userId === userId);
-    if (!account) return false;
-    setActiveAccount(userId);
-    setToken(account.token);
-    return true;
-  }, [accounts]);
-
-  const removeRecentAccount = useCallback((userId) => {
-    if (!userId) return;
-    setAccounts((prev) => prev.filter((item) => item.userId !== userId));
-    setActiveAccount((prev) => (prev === userId ? null : prev));
-  }, []);
 
   // ✅ Enhanced logoutCleanup
   const logoutCleanup = () => {
@@ -1226,8 +1185,7 @@ const ShopContextProvider = ({ children }) => {
     }
   };
 
-  const logout = async (options = {}) => {
-    const { showRecentAccounts = true } = options;
+  const logout = async () => {
     try {
       await axios.post(
         `${backendUrl}/api/user/logout`,
@@ -1240,7 +1198,7 @@ const ShopContextProvider = ({ children }) => {
       console.error("Logout error:", err);
     } finally {
       logoutCleanup();
-      navigate(showRecentAccounts ? "/auth/recent-logins" : "/auth/sign-in");
+      navigate("/auth/sign-in");
     }
   };
 
@@ -1264,29 +1222,6 @@ const ShopContextProvider = ({ children }) => {
       toast.error("Failed to logout from other devices");
     }
   };
-
-  const fetchLoginHistory = useCallback(async () => {
-    if (!token || isFetchingLoginHistoryRef.current) return;
-
-    const now = Date.now();
-    if (now < loginHistoryCooldownUntilRef.current) return;
-
-    isFetchingLoginHistoryRef.current = true;
-    try {
-      const res = await axios.get(`${backendUrl}/api/user/login-history`, {
-        withCredentials: true,
-      });
-      setLoginHistory(res.data.loginHistory || []);
-      loginHistoryCooldownUntilRef.current = 0;
-    } catch (err) {
-      if (err?.response?.status === 429) {
-        loginHistoryCooldownUntilRef.current = Date.now() + 30_000;
-      }
-      console.error("Failed to fetch login history", err);
-    } finally {
-      isFetchingLoginHistoryRef.current = false;
-    }
-  }, [backendUrl, token]);
 
   useEffect(() => {
     if (user) fetchCart();
@@ -1604,11 +1539,6 @@ const ShopContextProvider = ({ children }) => {
         setUser,
         token,
         setToken,
-        accounts,
-        activeAccount,
-        switchAccount,
-        removeRecentAccount,
-        addOrUpdateAccount,
         logout,
         wishlist,
         toggleWishlist,
@@ -1618,8 +1548,6 @@ const ShopContextProvider = ({ children }) => {
         fetchUserProfile,
         updateUserPartial,
         userLoading,
-        loginHistory,
-        fetchLoginHistory,
         logoutOtherDevices,
         sendDeleteAccountOtp,
         verifyDeleteAccountOtp,

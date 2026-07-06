@@ -26,7 +26,7 @@ const Login = () => {
   const { theme } = useContext(ShopContext); // Get theme from context
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [currentState, setCurrentState] = useState('Login');
-  const { backendUrl, fetchUserProfile, user, setToken, setUser, refreshingToken, addOrUpdateAccount, accounts } = useContext(ShopContext);
+  const { backendUrl, fetchUserProfile, user, setToken, setUser, refreshingToken } = useContext(ShopContext);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -131,7 +131,8 @@ const Login = () => {
     const finalizeSocialLogin = async () => {
       try {
         setLoading(true);
-        addOrUpdateAccount({ userId: 'social-temp', token: socialToken, name: provider || 'Social User' });
+        localStorage.setItem('token', socialToken);
+        setToken(socialToken);
         await fetchUserProfile();
         toast.success(`${provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : 'Social'} login successful!`);
         navigate('/', { replace: true });
@@ -318,11 +319,6 @@ const Login = () => {
 
         const emailToVerify = responseData.user?.email || responseData.email || email;
         if (emailToVerify) {
-          addOrUpdateAccount({
-            userId: responseData.user._id,
-            token: responseData.token,
-            name: responseData.user.name,
-          });
           localStorage.setItem("token", responseData.token);
           toast.info('Please verify your email to continue');
           setPendingRedirect(`/auth/verify-email?email=${emailToVerify}&token=${responseData.token}`);
@@ -332,11 +328,7 @@ const Login = () => {
 
       // Handle successful authentication
       if (responseData.token) {
-        addOrUpdateAccount({
-          userId: responseData.user._id,
-          token: responseData.token,
-          name: responseData.user.name,
-        });
+        
         localStorage.setItem("token", responseData.token);
 
         // Ensure token is set before making any authenticated requests
