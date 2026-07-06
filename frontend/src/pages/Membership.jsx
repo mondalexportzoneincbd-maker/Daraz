@@ -1,20 +1,19 @@
 import React, { useContext, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { ShopContext } from "../context/ShopContext";
 import CustomerBadge from "../components/CustomerBadge";
 
 // React Icons
 import {
   FaCrown, FaStar, FaGem, FaMedal, FaTrophy,
-  FaWallet, FaMobileAlt, FaUniversity, FaPen,
+  FaWallet, FaMobileAlt, FaUniversity,
   FaPhone, FaStickyNote, FaCreditCard,
-  FaShieldAlt, FaClock, FaEnvelope,
-  FaInfoCircle, FaUserCheck, FaCheckCircle,
-  FaArrowRight, FaBuilding, FaUsers
+  FaShieldAlt, FaClock,
+  FaUserCheck, FaCheckCircle, FaEnvelope
 } from "react-icons/fa";
-import { MdPayment, MdVerified, MdOutlineShoppingBag } from "react-icons/md";
+import { MdPayment, MdOutlineShoppingBag } from "react-icons/md";
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 const T = {
@@ -164,8 +163,11 @@ const Membership = () => {
   const [payment, setPayment] = useState({
     paymentMethod: "bkash",
     paymentNumber: "",
-    paymentNote: ""
+    transactionId: "",
+    emailId: "",
+    orderId: "",
   });
+  const [purchases, setPurchases] = useState([]);
   const [buyingPlan, setBuyingPlan] = useState(null);
   const [focusedField, setFocusedField] = useState(null);
 
@@ -177,9 +179,32 @@ const Membership = () => {
       .finally(() => setLoadingPlans(false));
   }, [backendUrl]);
 
+  const loadPurchases = async () => {
+    if (!token) return;
+    try {
+      const { data } = await axios.get(`${backendUrl}/api/membership/my-purchases`, { headers: { token } });
+      setPurchases(data.purchases || []);
+    } catch {
+      toast.error("Failed to load membership purchase status");
+    }
+  };
+
+  useEffect(() => { loadPurchases(); }, [backendUrl, token]);
+
+  const pendingPurchase = purchases.find((purchase) => purchase.status === "pending");
+  const currentApprovedPlan = purchases.find((purchase) => purchase.status === "approved")?.plan || "";
+  const hasPendingPurchase = Boolean(pendingPurchase);
+
   const buy = async (planKey) => {
-    if (!payment.paymentNumber.trim()) {
-      toast.error("Please enter your payment number");
+    const required = [
+      ["paymentNumber", "payment number"],
+      ["transactionId", "transaction ID"],
+      ["emailId", "email ID"],
+      ["orderId", "order ID"],
+    ];
+    const missing = required.find(([key]) => !payment[key].trim());
+    if (missing) {
+      toast.error(`Please enter your ${missing[1]}`);
       return;
     }
     setBuyingPlan(planKey);
@@ -190,7 +215,8 @@ const Membership = () => {
         { headers: { token } }
       );
       toast.success(`Order ${data.purchase.orderId} submitted for review.`);
-      setPayment(p => ({ ...p, paymentNumber: "", paymentNote: "" }));
+      setPayment(p => ({ ...p, paymentNumber: "", transactionId: "", emailId: "", orderId: "", paymentNote: "" }));
+      await loadPurchases();
     } catch (e) {
       toast.error(e.response?.data?.message || "Purchase failed");
     } finally {
@@ -306,7 +332,7 @@ const Membership = () => {
 
           <div style={{
             display: "grid",
-            gridTemplateColumns: "1fr 1fr 1fr",
+            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
             gap: 16,
             alignItems: "end",
           }}>
@@ -350,6 +376,52 @@ const Membership = () => {
                   ...inputStyle,
                   borderColor: focusedField === "num" ? T.primary : T.border,
                   boxShadow: focusedField === "num" ? `0 0 0 3px ${T.primary}18` : "none",
+                }}
+              />
+            </Field>
+
+            <Field label="Transaction ID" icon={<FaCreditCard size={12} />}>
+              <input
+                value={payment.transactionId}
+                onChange={set("transactionId")}
+                onFocus={() => setFocusedField("txn")}
+                onBlur={() => setFocusedField(null)}
+                placeholder="Enter transaction ID"
+                style={{
+                  ...inputStyle,
+                  borderColor: focusedField === "txn" ? T.primary : T.border,
+                  boxShadow: focusedField === "txn" ? `0 0 0 3px ${T.primary}18` : "none",
+                }}
+              />
+            </Field>
+
+            <Field label="Email ID" icon={<FaEnvelope size={12} />}>
+              <input
+                type="email"
+                value={payment.emailId}
+                onChange={set("emailId")}
+                onFocus={() => setFocusedField("email")}
+                onBlur={() => setFocusedField(null)}
+                placeholder="Enter payment email"
+                style={{
+                  ...inputStyle,
+                  borderColor: focusedField === "email" ? T.primary : T.border,
+                  boxShadow: focusedField === "email" ? `0 0 0 3px ${T.primary}18` : "none",
+                }}
+              />
+            </Field>
+
+            <Field label="Order ID" icon={<MdOutlineShoppingBag size={12} />}>
+              <input
+                value={payment.orderId}
+                onChange={set("orderId")}
+                onFocus={() => setFocusedField("order")}
+                onBlur={() => setFocusedField(null)}
+                placeholder="Enter order ID"
+                style={{
+                  ...inputStyle,
+                  borderColor: focusedField === "order" ? T.primary : T.border,
+                  boxShadow: focusedField === "order" ? `0 0 0 3px ${T.primary}18` : "none",
                 }}
               />
             </Field>
@@ -415,6 +487,13 @@ const Membership = () => {
               const meta = getPlanMeta(key);
               const isBuying = buyingPlan === key;
               const isPopular = key.toLowerCase() === "gold";
+              const isApprovedPlan = currentApprovedPlan === key;
+              const isDisabled = !!buyingPlan || hasPendingPurchase || isApprovedPlan;
+              const buttonLabel = hasPendingPurchase
+                ? `Pending review: ${pendingPurchase.plan}`
+                : isApprovedPlan
+                  ? "Already Purchased"
+                  : "Subscribe Now";
 
               return (
                 <motion.div
@@ -565,17 +644,17 @@ const Membership = () => {
                   {/* Buy button */}
                   <button
                     onClick={() => buy(key)}
-                    disabled={!!buyingPlan}
+                    disabled={isDisabled}
                     style={{
                       width: "100%",
                       padding: "10px 0",
                       borderRadius: 4,
                       border: "none",
-                      background: isBuying ? T.border : T.primary,
-                      color: isBuying ? T.muted : "#fff",
+                      background: isDisabled ? T.border : T.primary,
+                      color: isDisabled ? T.muted : "#fff",
                       fontSize: 14,
                       fontWeight: 700,
-                      cursor: buyingPlan ? "not-allowed" : "pointer",
+                      cursor: isDisabled ? "not-allowed" : "pointer",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -599,7 +678,7 @@ const Membership = () => {
                     ) : (
                       <>
                         <MdOutlineShoppingBag size={16} />
-                        Subscribe Now
+                        {buttonLabel}
                       </>
                     )}
                   </button>

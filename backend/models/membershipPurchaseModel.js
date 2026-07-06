@@ -7,6 +7,7 @@ const membershipPurchaseSchema = new mongoose.Schema({
     currency: { type: String, default: "BDT" },
     orderId: { type: String, required: true, unique: true },
     transactionId: { type: String, required: true },
+    emailId: { type: String, required: true, trim: true, lowercase: true },
     paymentMethod: { type: String, default: "manual" },
     paymentNumber: { type: String, default: "" },
     paymentNote: { type: String, default: "" },

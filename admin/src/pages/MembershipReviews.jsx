@@ -5,21 +5,21 @@ import { motion, AnimatePresence } from "framer-motion";
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 const T = {
-  bg:       "#F5F7FA",
-  surface:  "#FFFFFF",
-  border:   "#E2E8F0",
+  bg: "#F5F7FA",
+  surface: "#FFFFFF",
+  border: "#E2E8F0",
   borderMd: "#C8D6E5",
-  text:     "#131A26",
-  textSub:  "#4A5568",
-  muted:    "#8A9BB0",
-  green:    "#1B8A4A",
-  greenLt:  "#E8F5EE",
-  red:      "#C0392B",
-  redLt:    "#FDECEA",
-  indigo:   "#4055C8",
+  text: "#131A26",
+  textSub: "#4A5568",
+  muted: "#8A9BB0",
+  green: "#1B8A4A",
+  greenLt: "#E8F5EE",
+  red: "#C0392B",
+  redLt: "#FDECEA",
+  indigo: "#4055C8",
   indigoLt: "#EEF0FD",
-  gold:     "#D4860A",
-  goldLt:   "#FEF3DC",
+  gold: "#D4860A",
+  goldLt: "#FEF3DC",
 };
 
 // ── SVG Squircle clip-path ────────────────────────────────────────────────────
@@ -48,7 +48,7 @@ const Squircle = ({ size = 40, bg = T.indigoLt, children, style }) => (
 );
 
 // ── Shared variants ───────────────────────────────────────────────────────────
-const fadeUp  = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } } };
+const fadeUp = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } } };
 const stagger = { hidden: {}, show: { transition: { staggerChildren: 0.08 } } };
 const exitCard = { opacity: 0, scale: 0.96, transition: { duration: 0.2 } };
 
@@ -75,24 +75,25 @@ const InfoRow = ({ label, value }) => (
 const planMeta = (plan) => {
   const p = (plan || "").toLowerCase();
   if (p.includes("gold") || p.includes("premium")) return { icon: "🥇", color: T.gold, lt: T.goldLt };
-  if (p.includes("silver"))                          return { icon: "🥈", color: "#64748B", lt: "#F1F5F9" };
-  if (p.includes("basic") || p.includes("bronze"))  return { icon: "🥉", color: "#B45309", lt: "#FEF3DC" };
+  if (p.includes("silver")) return { icon: "🥈", color: "#64748B", lt: "#F1F5F9" };
+  if (p.includes("basic") || p.includes("bronze")) return { icon: "🥉", color: "#B45309", lt: "#FEF3DC" };
   return { icon: "🏷️", color: T.indigo, lt: T.indigoLt };
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
 const MembershipReviews = () => {
-  const [reviewType,   setReviewType]   = useState("new_membership");
-  const [items,        setItems]        = useState([]);
-  const [loading,      setLoading]      = useState(false);
+  const [reviewType, setReviewType] = useState("new_membership");
+  const [statusFilter, setStatusFilter] = useState("pending");
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(false);
   const [processingId, setProcessingId] = useState(null);
-  const [expandedId,   setExpandedId]   = useState(null);
+  const [expandedId, setExpandedId] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const { data } = await axios.get(
-        `/api/membership/admin/purchases?status=pending&reviewType=${reviewType}`
+        `/api/membership/admin/purchases?status=${statusFilter}&reviewType=${reviewType}`
       );
       setItems(data.purchases || []);
     } catch {
@@ -100,7 +101,7 @@ const MembershipReviews = () => {
     } finally {
       setLoading(false);
     }
-  }, [reviewType]);
+  }, [reviewType, statusFilter]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -143,7 +144,7 @@ const MembershipReviews = () => {
                   Membership Reviews
                 </h1>
                 <p style={{ margin: "3px 0 0", fontSize: 13, color: T.muted }}>
-                  Approve or reject pending payment submissions
+                  Approve, reject, and review saved payment submissions
                 </p>
               </div>
             </div>
@@ -151,7 +152,7 @@ const MembershipReviews = () => {
             {/* Queue selector */}
             <div style={{ display: "flex", gap: 6, background: T.surface, borderRadius: 14, padding: 4, border: `1px solid ${T.border}` }}>
               {[
-                { value: "new_membership",  label: "New signups" },
+                { value: "new_membership", label: "New signups" },
                 { value: "membership_change", label: "Plan changes" },
               ].map((opt) => (
                 <motion.button
@@ -172,6 +173,30 @@ const MembershipReviews = () => {
             </div>
           </div>
 
+          <div style={{ marginTop: 14, display: "flex", gap: 6, background: T.surface, borderRadius: 14, padding: 4, border: `1px solid ${T.border}`, width: "fit-content", flexWrap: "wrap" }}>
+            {[
+              { value: "pending", label: "Pending" },
+              { value: "approved", label: "Approved" },
+              { value: "rejected", label: "Rejected" },
+              { value: "all", label: "All saved" },
+            ].map((opt) => (
+              <motion.button
+                key={opt.value}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => setStatusFilter(opt.value)}
+                style={{
+                  padding: "7px 14px", borderRadius: 10, border: "none", cursor: "pointer",
+                  fontSize: 12, fontWeight: 700,
+                  background: statusFilter === opt.value ? T.indigo : "transparent",
+                  color: statusFilter === opt.value ? "#fff" : T.muted,
+                  transition: "all 0.18s",
+                }}
+              >
+                {opt.label}
+              </motion.button>
+            ))}
+          </div>
+
           {/* Count badge */}
           <AnimatePresence mode="wait">
             {!loading && (
@@ -188,8 +213,8 @@ const MembershipReviews = () => {
                 </Squircle>
                 <span style={{ fontSize: 13, color: T.textSub, fontWeight: 500 }}>
                   {items.length === 0
-                    ? "All clear — no pending reviews"
-                    : `${items.length} pending ${isNew ? "signup" : "change"}${items.length !== 1 ? "s" : ""} awaiting review`}
+                    ? `No ${statusFilter === "all" ? "saved" : statusFilter} reviews found`
+                    : `${items.length} ${statusFilter === "all" ? "saved" : statusFilter} ${isNew ? "signup" : "change"}${items.length !== 1 ? "s" : ""}`}
                 </span>
               </motion.div>
             )}
@@ -305,6 +330,9 @@ const MembershipReviews = () => {
                             ) : (
                               <Chip color={T.gold} bg={T.goldLt}>CHANGE</Chip>
                             )}
+                            <Chip color={purchase.status === "approved" ? T.green : purchase.status === "rejected" ? T.red : T.indigo} bg={purchase.status === "approved" ? T.greenLt : purchase.status === "rejected" ? T.redLt : T.indigoLt}>
+                              {(purchase.status || "pending").toUpperCase()}
+                            </Chip>
                           </div>
                           <span style={{ fontSize: 12, color: T.muted }}>
                             {purchase.userId?.email}
@@ -316,46 +344,49 @@ const MembershipReviews = () => {
 
                         {/* Action buttons */}
                         <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
-                          <motion.button
-                            whileHover={{ scale: 1.04 }}
-                            whileTap={{ scale: 0.96 }}
-                            onClick={(e) => { e.stopPropagation(); review(purchase._id, "approved"); }}
-                            disabled={isProcessing}
-                            style={{
-                              padding: "8px 18px", borderRadius: 10, border: "none", cursor: isProcessing ? "not-allowed" : "pointer",
-                              background: isProcessing ? T.border : T.green,
-                              color: isProcessing ? T.muted : "#fff",
-                              fontSize: 13, fontWeight: 700,
-                              display: "flex", alignItems: "center", gap: 6,
-                              transition: "background 0.15s",
-                              opacity: isProcessing ? 0.7 : 1,
-                            }}
-                          >
-                            {isProcessing
-                              ? <span style={{ display: "inline-block", width: 14, height: 14, border: `2px solid ${T.muted}`, borderTopColor: "transparent", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />
-                              : "✓"
-                            }
-                            Approve
-                          </motion.button>
+                          {purchase.status === "pending" && (<>
+                            <motion.button
+                              whileHover={{ scale: 1.04 }}
+                              whileTap={{ scale: 0.96 }}
+                              onClick={(e) => { e.stopPropagation(); review(purchase._id, "approved"); }}
+                              disabled={isProcessing}
+                              style={{
+                                padding: "8px 18px", borderRadius: 10, border: "none", cursor: isProcessing ? "not-allowed" : "pointer",
+                                background: isProcessing ? T.border : T.green,
+                                color: isProcessing ? T.muted : "#fff",
+                                fontSize: 13, fontWeight: 700,
+                                display: "flex", alignItems: "center", gap: 6,
+                                transition: "background 0.15s",
+                                opacity: isProcessing ? 0.7 : 1,
+                              }}
+                            >
+                              {isProcessing
+                                ? <span style={{ display: "inline-block", width: 14, height: 14, border: `2px solid ${T.muted}`, borderTopColor: "transparent", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />
+                                : "✓"
+                              }
+                              Approve
+                            </motion.button>
 
-                          <motion.button
-                            whileHover={{ scale: 1.04 }}
-                            whileTap={{ scale: 0.96 }}
-                            onClick={(e) => { e.stopPropagation(); review(purchase._id, "rejected"); }}
-                            disabled={isProcessing}
-                            style={{
-                              padding: "8px 18px", borderRadius: 10, border: `1.5px solid ${T.border}`, cursor: isProcessing ? "not-allowed" : "pointer",
-                              background: "transparent",
-                              color: isProcessing ? T.muted : T.red,
-                              fontSize: 13, fontWeight: 700,
-                              transition: "border-color 0.15s, background 0.15s",
-                              opacity: isProcessing ? 0.7 : 1,
-                            }}
-                            onMouseEnter={(e) => { if (!isProcessing) e.currentTarget.style.background = T.redLt; }}
-                            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-                          >
-                            ✕ Reject
-                          </motion.button>
+                            <motion.button
+                              whileHover={{ scale: 1.04 }}
+                              whileTap={{ scale: 0.96 }}
+                              onClick={(e) => { e.stopPropagation(); review(purchase._id, "rejected"); }}
+                              disabled={isProcessing}
+                              style={{
+                                padding: "8px 18px", borderRadius: 10, border: `1.5px solid ${T.border}`, cursor: isProcessing ? "not-allowed" : "pointer",
+                                background: "transparent",
+                                color: isProcessing ? T.muted : T.red,
+                                fontSize: 13, fontWeight: 700,
+                                transition: "border-color 0.15s, background 0.15s",
+                                opacity: isProcessing ? 0.7 : 1,
+                              }}
+                              onMouseEnter={(e) => { if (!isProcessing) e.currentTarget.style.background = T.redLt; }}
+                              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+                            >
+                              ✕ Reject
+                            </motion.button>
+
+                          </>)}
 
                           {/* Expand chevron */}
                           <motion.div
@@ -389,11 +420,14 @@ const MembershipReviews = () => {
                                 gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
                                 gap: "12px 24px",
                               }}>
-                                <InfoRow label="Order ID"         value={purchase.orderId} />
-                                <InfoRow label="Transaction ID"   value={purchase.transactionId} />
-                                <InfoRow label="Payment method"   value={`${purchase.paymentMethod || ""}${purchase.paymentNumber ? ` · ${purchase.paymentNumber}` : ""}`} />
-                                <InfoRow label="Previous badge"   value={purchase.previousMembershipBadge || "None"} />
-                                <InfoRow label="Amount"           value={purchase.amount ? `${purchase.amount} ${purchase.currency}` : undefined} />
+                                <InfoRow label="Order ID" value={purchase.orderId} />
+                                <InfoRow label="Transaction ID" value={purchase.transactionId} />
+                                <InfoRow label="Email ID" value={purchase.emailId} />
+                                <InfoRow label="Payment number" value={purchase.paymentNumber} />
+                                <InfoRow label="Payment method" value={purchase.paymentMethod} />
+                                <InfoRow label="Previous badge" value={purchase.previousMembershipBadge || "None"} />
+                                <InfoRow label="Amount" value={purchase.amount ? `${purchase.amount} ${purchase.currency}` : undefined} />
+                                <InfoRow label="Reviewed at" value={purchase.reviewedAt ? new Date(purchase.reviewedAt).toLocaleString() : "Not reviewed yet"} />
                                 {purchase.paymentNote && (
                                   <div style={{ gridColumn: "1 / -1" }}>
                                     <InfoRow label="Note" value={purchase.paymentNote} />
