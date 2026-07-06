@@ -38,6 +38,7 @@ router.post("/purchase", userAuth, async (req, res) => {
         }
 
         const normalizedOrderId = String(orderId).trim();
+         const normalizedTransactionId = String(transactionId).trim();
         const duplicateOrder = await membershipPurchaseModel.findOne({ orderId: normalizedOrderId });
         if (duplicateOrder) return res.status(409).json({ success: false, message: "This order ID has already been submitted" });
 
@@ -54,8 +55,8 @@ router.post("/purchase", userAuth, async (req, res) => {
             userId: user._id,
             plan: selectedPlan.badge,
             amount: selectedPlan.amount,
-            orderId: generateOrderId(),
-            transactionId: generateTransactionId(),
+            orderId: normalizedOrderId,
+            transactionId: normalizedTransactionId,
             emailId: String(emailId).trim().toLowerCase(),
             paymentMethod,
             paymentNumber: String(paymentNumber).trim(),
