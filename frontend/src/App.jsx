@@ -44,7 +44,6 @@ import DynamicProductPage from './pages/DynamicProductPage';
 import SocialAuthCallback from './pages/SocialAuthCallback';
 import NotificationsPage from './pages/NotificationsPage';
 import NotificationDetails from './pages/NotificationDetails';
-import RecentLogins from './pages/RecentLogins';
 import FlashSale from './pages/FlashSale';
 import Membership from './pages/Membership';
 
@@ -132,7 +131,6 @@ const App = () => {
 
           {/* Authentication Routes */}
           <Route path="/auth/sign-in" element={<Login />} />
-          <Route path="/auth/recent-logins" element={<RecentLogins />} />
           <Route path="/auth/verify-email" element={<EmailVerify />} />
           <Route path="/auth/reset-password" element={<ResetPassword />} />
           <Route path="/auth/google/callback" element={<SocialAuthCallback provider="google" />} />

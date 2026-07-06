@@ -5,22 +5,38 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ShopContext } from "../context/ShopContext";
 import CustomerBadge from "../components/CustomerBadge";
 
+// React Icons
+import {
+  FaCrown, FaStar, FaGem, FaMedal, FaTrophy,
+  FaWallet, FaMobileAlt, FaUniversity, FaPen,
+  FaPhone, FaStickyNote, FaCreditCard,
+  FaShieldAlt, FaClock, FaEnvelope,
+  FaInfoCircle, FaUserCheck, FaCheckCircle,
+  FaArrowRight, FaBuilding, FaUsers
+} from "react-icons/fa";
+import { MdPayment, MdVerified, MdOutlineShoppingBag } from "react-icons/md";
+
 // ── Design tokens ─────────────────────────────────────────────────────────────
 const T = {
-  bg:       "#F5F7FA",
-  surface:  "#FFFFFF",
-  border:   "#E2E8F0",
-  text:     "#131A26",
-  textSub:  "#4A5568",
-  muted:    "#8A9BB0",
-  green:    "#1B8A4A",
-  greenLt:  "#E8F5EE",
-  indigo:   "#4055C8",
-  indigoLt: "#EEF0FD",
-  gold:     "#D4860A",
-  goldLt:   "#FEF3DC",
-  orange:   "#C2410C",
-  orangeLt: "#FFF0E8",
+  bg: "#F8F9FA",
+  surface: "#FFFFFF",
+  border: "#E9ECEF",
+  text: "#1A1A2E",
+  textSub: "#4A4A5A",
+  muted: "#8A8A9A",
+  primary: "#1E3A5F",
+  primaryLt: "#E8EDF5",
+  primaryDark: "#0D2137",
+  gold: "#C9A84C",
+  goldLt: "#F8F3E6",
+  silver: "#8A8A8A",
+  silverLt: "#F5F5F5",
+  bronze: "#CD7F32",
+  bronzeLt: "#F5EEE8",
+  diamond: "#4A90D9",
+  diamondLt: "#EBF2FA",
+  success: "#2E7D32",
+  successLt: "#E8F5E9",
 };
 
 // ── Squircle clip-path ────────────────────────────────────────────────────────
@@ -34,7 +50,7 @@ const SquircleClipDef = () => (
   </svg>
 );
 
-const Squircle = ({ size = 48, bg = T.indigoLt, children, style }) => (
+const Squircle = ({ size = 48, bg = T.primaryLt, children, style }) => (
   <div style={{
     width: size, height: size, flexShrink: 0,
     clipPath: "url(#sq)", background: bg,
@@ -46,28 +62,80 @@ const Squircle = ({ size = 48, bg = T.indigoLt, children, style }) => (
 );
 
 // ── Animation variants ────────────────────────────────────────────────────────
-const ease   = [0.22, 1, 0.36, 1];
-const fadeUp = { hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: { duration: 0.5, ease } } };
-const stagger = { hidden: {}, show: { transition: { staggerChildren: 0.1 } } };
+const fadeUp = {
+  hidden: { opacity: 0, y: 20 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.4 } }
+};
+
+const stagger = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.08 } }
+};
 
 // ── Plan visual config ────────────────────────────────────────────────────────
 const PLAN_META = {
-  bronze:  { icon: "🥉", color: "#B45309", lt: "#FEF3DC", ring: "#B4530944", label: "Starter"   },
-  silver:  { icon: "🥈", color: "#475569", lt: "#F1F5F9", ring: "#47556944", label: "Popular"   },
-  gold:    { icon: "🥇", color: "#D4860A", lt: "#FEF3DC", ring: "#D4860A55", label: "Best Value" },
-  diamond: { icon: "💎", color: "#4055C8", lt: "#EEF0FD", ring: "#4055C855", label: "Premium"   },
+  bronze: {
+    icon: <FaMedal size={20} />,
+    color: T.bronze,
+    lt: T.bronzeLt,
+    border: T.bronze,
+    label: "Starter",
+    badge: "Bronze"
+  },
+  silver: {
+    icon: <FaTrophy size={20} />,
+    color: T.silver,
+    lt: T.silverLt,
+    border: T.silver,
+    label: "Professional",
+    badge: "Silver"
+  },
+  gold: {
+    icon: <FaStar size={20} />,
+    color: T.gold,
+    lt: T.goldLt,
+    border: T.gold,
+    label: "Premium",
+    badge: "Gold"
+  },
+  diamond: {
+    icon: <FaGem size={20} />,
+    color: T.diamond,
+    lt: T.diamondLt,
+    border: T.diamond,
+    label: "Executive",
+    badge: "Diamond"
+  },
 };
 
 const getPlanMeta = (key) =>
-  PLAN_META[key?.toLowerCase()] || { icon: "🏷️", color: T.indigo, lt: T.indigoLt, ring: T.indigo + "44", label: "" };
+  PLAN_META[key?.toLowerCase()] || {
+    icon: <FaCrown size={20} />,
+    color: T.primary,
+    lt: T.primaryLt,
+    border: T.primary,
+    label: "",
+    badge: ""
+  };
 
 // ── Payment method icons ──────────────────────────────────────────────────────
-const METHOD_ICONS = { bkash: "📱", nagad: "💚", bank: "🏦", manual: "✍️" };
+const METHOD_ICONS = {
+  bkash: <FaMobileAlt size={14} />,
+  nagad: <FaMobileAlt size={14} />,
+  bank: <FaUniversity size={14} />,
+};
 
 // ── Input field ───────────────────────────────────────────────────────────────
 const Field = ({ label, icon, children }) => (
-  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-    <label style={{ fontSize: 11, fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: 1 }}>
+  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <label style={{
+      fontSize: 12,
+      fontWeight: 600,
+      color: T.textSub,
+      display: "flex",
+      alignItems: "center",
+      gap: 6
+    }}>
       {icon} {label}
     </label>
     {children}
@@ -75,21 +143,30 @@ const Field = ({ label, icon, children }) => (
 );
 
 const inputStyle = {
-  width: "100%", padding: "11px 14px", borderRadius: 12,
-  border: `1.5px solid ${T.border}`, background: T.surface,
-  fontSize: 14, color: T.text, outline: "none",
-  transition: "border-color 0.18s",
+  width: "100%",
+  padding: "10px 14px",
+  borderRadius: 6,
+  border: `1.5px solid ${T.border}`,
+  background: T.surface,
+  fontSize: 14,
+  color: T.text,
+  outline: "none",
+  transition: "border-color 0.2s, box-shadow 0.2s",
   boxSizing: "border-box",
+  fontFamily: "'Inter','Segoe UI',sans-serif",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
 const Membership = () => {
   const { backendUrl, token } = useContext(ShopContext);
-  const [plans,       setPlans]       = useState({});
+  const [plans, setPlans] = useState({});
   const [loadingPlans, setLoadingPlans] = useState(true);
-  const [payment,     setPayment]     = useState({ paymentMethod: "bkash", paymentNumber: "", paymentNote: "" });
-  const [buyingPlan,  setBuyingPlan]  = useState(null);   // key of plan being purchased
-  const [hoveredPlan, setHoveredPlan] = useState(null);
+  const [payment, setPayment] = useState({
+    paymentMethod: "bkash",
+    paymentNumber: "",
+    paymentNote: ""
+  });
+  const [buyingPlan, setBuyingPlan] = useState(null);
   const [focusedField, setFocusedField] = useState(null);
 
   useEffect(() => {
@@ -112,7 +189,7 @@ const Membership = () => {
         { plan: planKey, ...payment },
         { headers: { token } }
       );
-      toast.success(`Order ${data.purchase.orderId} submitted — pending admin review.`);
+      toast.success(`Order ${data.purchase.orderId} submitted for review.`);
       setPayment(p => ({ ...p, paymentNumber: "", paymentNote: "" }));
     } catch (e) {
       toast.error(e.response?.data?.message || "Purchase failed");
@@ -124,146 +201,199 @@ const Membership = () => {
   const set = (k) => (e) => setPayment((p) => ({ ...p, [k]: e.target.value }));
 
   return (
-    <div style={{ minHeight: "100vh", background: T.bg, padding: "40px 20px", fontFamily: "'Inter','Segoe UI',sans-serif" }}>
+    <div style={{
+      minHeight: "100vh",
+      background: T.bg,
+      padding: "48px 24px",
+      fontFamily: "'Inter','Segoe UI',sans-serif",
+      color: T.text,
+    }}>
       <SquircleClipDef />
-      <div style={{ maxWidth: 920, margin: "0 auto" }}>
+      <div style={{ maxWidth: 1100, margin: "0 auto" }}>
 
-        {/* ── Page header ─────────────────────────────────────────────────── */}
+        {/* ── Header ──────────────────────────────────────────────────────── */}
         <motion.div
-          initial={{ opacity: 0, y: -18 }}
+          initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease }}
-          style={{ marginBottom: 36 }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 10 }}>
-            <Squircle size={52} bg={T.goldLt}>
-              <span style={{ fontSize: 24 }}>🏅</span>
-            </Squircle>
-            <div>
-              <h1 style={{ margin: 0, fontSize: 26, fontWeight: 900, color: T.text, letterSpacing: -0.6 }}>
-                Premium Membership
-              </h1>
-              <p style={{ margin: "4px 0 0", fontSize: 13, color: T.muted, lineHeight: 1.5 }}>
-                Choose a badge, submit payment details, and get approved by admin.
-              </p>
-            </div>
-          </div>
-
-          {/* How it works strip */}
-          <div style={{
-            marginTop: 20, display: "flex", gap: 0,
-            background: T.surface, borderRadius: 14,
-            border: `1px solid ${T.border}`, overflow: "hidden",
-          }}>
-            {[
-              { n: "1", text: "Pick a plan & fill payment details" },
-              { n: "2", text: "Submit — we email your order ID" },
-              { n: "3", text: "Admin reviews & activates your badge" },
-            ].map((step, i) => (
-              <div key={i} style={{
-                flex: 1, padding: "14px 16px", borderRight: i < 2 ? `1px solid ${T.border}` : "none",
-                display: "flex", alignItems: "center", gap: 10,
-              }}>
-                <Squircle size={28} bg={T.indigoLt}>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: T.indigo }}>{step.n}</span>
-                </Squircle>
-                <span style={{ fontSize: 12, color: T.textSub, lineHeight: 1.4 }}>{step.text}</span>
-              </div>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* ── Payment details form ─────────────────────────────────────────── */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.48, delay: 0.1, ease }}
+          transition={{ duration: 0.5 }}
           style={{
-            background: T.surface, borderRadius: 20, padding: "24px 24px 22px",
-            border: `1px solid ${T.border}`, marginBottom: 32,
-            boxShadow: "0 2px 12px rgba(0,0,0,0.04)",
+            marginBottom: 40,
+            textAlign: "center",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
-            <Squircle size={36} bg={T.greenLt}>
-              <span style={{ fontSize: 16 }}>💳</span>
+          <div style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 12,
+            background: T.surface,
+            padding: "8px 20px 8px 16px",
+            borderRadius: 50,
+            border: `1px solid ${T.border}`,
+            marginBottom: 16,
+          }}>
+            <Squircle size={32} bg={T.goldLt}>
+              <FaCrown size={16} color={T.gold} />
+            </Squircle>
+            <span style={{
+              fontSize: 13,
+              fontWeight: 600,
+              color: T.primary,
+              letterSpacing: 0.5,
+            }}>
+              MEMBERSHIP PROGRAM
+            </span>
+          </div>
+
+          <h1 style={{
+            fontSize: 36,
+            fontWeight: 800,
+            color: T.text,
+            letterSpacing: -0.5,
+            margin: "0 0 8px 0",
+          }}>
+            Choose Your Plan
+          </h1>
+          <p style={{
+            fontSize: 16,
+            color: T.muted,
+            maxWidth: 500,
+            margin: "0 auto",
+            lineHeight: 1.6,
+          }}>
+            Select a membership tier that matches your needs and unlock premium benefits.
+          </p>
+        </motion.div>
+
+        {/* ── Payment Form ────────────────────────────────────────────────── */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.1 }}
+          style={{
+            background: T.surface,
+            borderRadius: 8,
+            padding: "24px 28px",
+            border: `1px solid ${T.border}`,
+            marginBottom: 32,
+            boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+          }}
+        >
+          <div style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            marginBottom: 16,
+          }}>
+            <Squircle size={36} bg={T.primaryLt}>
+              <MdPayment size={18} color={T.primary} />
             </Squircle>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 800, color: T.text }}>Payment Details</div>
-              <div style={{ fontSize: 12, color: T.muted }}>Fill this before buying any plan</div>
+              <div style={{
+                fontSize: 15,
+                fontWeight: 700,
+                color: T.text
+              }}>
+                Payment Information
+              </div>
+              <div style={{
+                fontSize: 12,
+                color: T.muted
+              }}>
+                Complete your payment details before selecting a plan
+              </div>
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr 1fr",
+            gap: 16,
+            alignItems: "end",
+          }}>
             {/* Payment method */}
-            <Field label="Payment method" icon="🔁">
+            <Field label="Payment Method" icon={<FaWallet size={12} />}>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {["bkash", "nagad", "bank", "manual"].map((m) => (
-                  <motion.button
+                {["bkash", "nagad", "bank"].map((m) => (
+                  <button
                     key={m}
-                    whileTap={{ scale: 0.95 }}
                     onClick={() => setPayment(p => ({ ...p, paymentMethod: m }))}
                     style={{
-                      padding: "7px 13px", borderRadius: 10, border: "none", cursor: "pointer",
-                      fontSize: 12, fontWeight: 700,
-                      background: payment.paymentMethod === m ? T.indigo : T.bg,
-                      color: payment.paymentMethod === m ? "#fff" : T.muted,
-                      display: "flex", alignItems: "center", gap: 4,
+                      padding: "6px 14px",
+                      borderRadius: 4,
+                      border: `1.5px solid ${payment.paymentMethod === m ? T.primary : T.border}`,
+                      cursor: "pointer",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      background: payment.paymentMethod === m ? T.primaryLt : "transparent",
+                      color: payment.paymentMethod === m ? T.primary : T.muted,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
                       transition: "all 0.15s",
                     }}
                   >
                     {METHOD_ICONS[m]} {m.charAt(0).toUpperCase() + m.slice(1)}
-                  </motion.button>
+                  </button>
                 ))}
               </div>
             </Field>
 
             {/* Payment number */}
-            <Field label="Payment number" icon="📞">
+            <Field label="Payment Number" icon={<FaPhone size={12} />}>
               <input
                 value={payment.paymentNumber}
                 onChange={set("paymentNumber")}
                 onFocus={() => setFocusedField("num")}
                 onBlur={() => setFocusedField(null)}
-                placeholder="01XXXXXXXXX"
+                placeholder="Enter payment number"
                 style={{
                   ...inputStyle,
-                  borderColor: focusedField === "num" ? T.indigo : T.border,
-                  boxShadow: focusedField === "num" ? `0 0 0 3px ${T.indigo}18` : "none",
+                  borderColor: focusedField === "num" ? T.primary : T.border,
+                  boxShadow: focusedField === "num" ? `0 0 0 3px ${T.primary}18` : "none",
                 }}
               />
             </Field>
 
             {/* Payment note */}
-            <Field label="Note / reference (optional)" icon="📝">
+            <Field label="Reference (Optional)" icon={<FaStickyNote size={12} />}>
               <input
                 value={payment.paymentNote}
                 onChange={set("paymentNote")}
                 onFocus={() => setFocusedField("note")}
                 onBlur={() => setFocusedField(null)}
-                placeholder="Transaction reference or extra info"
+                placeholder="Transaction reference"
                 style={{
                   ...inputStyle,
-                  borderColor: focusedField === "note" ? T.indigo : T.border,
-                  boxShadow: focusedField === "note" ? `0 0 0 3px ${T.indigo}18` : "none",
+                  borderColor: focusedField === "note" ? T.primary : T.border,
+                  boxShadow: focusedField === "note" ? `0 0 0 3px ${T.primary}18` : "none",
                 }}
               />
             </Field>
           </div>
         </motion.div>
 
-        {/* ── Plan cards ──────────────────────────────────────────────────── */}
+        {/* ── Plans Grid ──────────────────────────────────────────────────── */}
         {loadingPlans ? (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 16 }}>
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
+            gap: 20
+          }}>
             {[1, 2, 3, 4].map((n) => (
               <div key={n} style={{
-                background: T.surface, borderRadius: 20, padding: 24,
-                border: `1px solid ${T.border}`, minHeight: 260,
+                background: T.surface,
+                borderRadius: 8,
+                padding: 28,
+                border: `1px solid ${T.border}`,
+                minHeight: 320,
               }}>
-                {[60, 80, 40, 100, 60, 44].map((w, i) => (
+                {[40, 70, 60, 80, 50, 60, 40].map((w, i) => (
                   <div key={i} style={{
-                    height: i === 0 ? 44 : 12, width: `${w}%`, borderRadius: 8,
-                    background: T.border, marginBottom: 14,
+                    height: i === 0 ? 32 : 10,
+                    width: `${w}%`,
+                    borderRadius: 4,
+                    background: T.border,
+                    marginBottom: 12,
                     animation: "pulse 1.4s ease-in-out infinite",
                   }} />
                 ))}
@@ -275,133 +405,298 @@ const Membership = () => {
             variants={stagger}
             initial="hidden"
             animate="show"
-            style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 16 }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
+              gap: 20
+            }}
           >
             {Object.entries(plans).map(([key, plan]) => {
-              const meta     = getPlanMeta(key);
+              const meta = getPlanMeta(key);
               const isBuying = buyingPlan === key;
-              const isHovered = hoveredPlan === key;
+              const isPopular = key.toLowerCase() === "gold";
 
               return (
                 <motion.div
                   key={key}
                   variants={fadeUp}
-                  onHoverStart={() => setHoveredPlan(key)}
-                  onHoverEnd={() => setHoveredPlan(null)}
-                  whileHover={{ y: -8, transition: { type: "spring", stiffness: 280, damping: 20 } }}
                   style={{
-                    background: T.surface, borderRadius: 20, padding: "24px 20px 22px",
-                    border: `1.5px solid ${isHovered ? meta.ring : T.border}`,
-                    display: "flex", flexDirection: "column",
-                    boxShadow: isHovered ? `0 16px 40px ${meta.color}18` : "0 2px 8px rgba(0,0,0,0.04)",
-                    transition: "border-color 0.2s, box-shadow 0.2s",
-                    position: "relative", overflow: "hidden",
+                    background: T.surface,
+                    borderRadius: 8,
+                    padding: "28px 24px 24px",
+                    border: `1.5px solid ${isPopular ? T.gold : T.border}`,
+                    position: "relative",
+                    display: "flex",
+                    flexDirection: "column",
+                    boxShadow: isPopular ? `0 4px 20px ${T.gold}22` : "0 1px 3px rgba(0,0,0,0.04)",
+                    transition: "box-shadow 0.2s, transform 0.2s",
+                  }}
+                  whileHover={{
+                    y: -4,
+                    boxShadow: `0 8px 30px ${meta.color}22`,
+                    transition: { duration: 0.2 }
                   }}
                 >
-                  {/* Popular ribbon */}
-                  {meta.label && (
+                  {/* Popular badge */}
+                  {isPopular && (
                     <div style={{
-                      position: "absolute", top: 14, right: -22,
-                      background: meta.color, color: "#fff",
-                      fontSize: 9, fontWeight: 800, letterSpacing: 1.2,
-                      padding: "3px 30px", transform: "rotate(35deg)",
+                      position: "absolute",
+                      top: -10,
+                      left: "50%",
+                      transform: "translateX(-50%)",
+                      background: T.gold,
+                      color: "#fff",
+                      fontSize: 10,
+                      fontWeight: 700,
+                      letterSpacing: 1,
+                      padding: "3px 16px",
+                      borderRadius: 20,
                       textTransform: "uppercase",
                     }}>
-                      {meta.label}
+                      Most Popular
                     </div>
                   )}
 
-                  {/* Badge icon */}
-                  <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-                    <Squircle size={48} bg={meta.lt}>
-                      <span style={{ fontSize: 22 }}>{meta.icon}</span>
+                  {/* Plan header */}
+                  <div style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    marginBottom: 12,
+                  }}>
+                    <Squircle size={40} bg={meta.lt}>
+                      {meta.icon}
                     </Squircle>
-                    {/* CustomerBadge component sits here */}
-                    <CustomerBadge variant={key} size="lg" />
+                    <div>
+                      <div style={{
+                        fontSize: 16,
+                        fontWeight: 700,
+                        color: T.text,
+                      }}>
+                        {plan.label}
+                      </div>
+                      <div style={{
+                        fontSize: 11,
+                        color: T.muted,
+                        fontWeight: 500,
+                      }}>
+                        {meta.badge} Tier
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Plan name */}
-                  <h2 style={{ margin: "0 0 4px", fontSize: 17, fontWeight: 900, color: T.text }}>
-                    {plan.label}
-                  </h2>
-
                   {/* Price */}
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 4, marginBottom: 16 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: T.muted }}>৳</span>
-                    <span style={{ fontSize: 28, fontWeight: 900, color: meta.color, lineHeight: 1 }}>
-                      {plan.amount}
-                    </span>
+                  <div style={{
+                    marginBottom: 16,
+                    paddingBottom: 16,
+                    borderBottom: `1px solid ${T.border}`,
+                  }}>
+                    <div style={{
+                      display: "flex",
+                      alignItems: "baseline",
+                      gap: 3,
+                    }}>
+                      <span style={{
+                        fontSize: 14,
+                        fontWeight: 600,
+                        color: T.muted,
+                      }}>৳</span>
+                      <span style={{
+                        fontSize: 32,
+                        fontWeight: 800,
+                        color: meta.color,
+                        letterSpacing: -0.5,
+                      }}>
+                        {plan.amount}
+                      </span>
+                      <span style={{
+                        fontSize: 13,
+                        color: T.muted,
+                        marginLeft: 4,
+                      }}>/mo</span>
+                    </div>
                   </div>
 
                   {/* Benefits */}
-                  <ul style={{ margin: "0 0 20px", padding: 0, listStyle: "none", flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+                  <ul style={{
+                    margin: "0 0 20px",
+                    padding: 0,
+                    listStyle: "none",
+                    flex: 1,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                  }}>
                     {(plan.benefits || []).map((b, i) => (
-                      <motion.li
+                      <li
                         key={b}
-                        initial={{ opacity: 0, x: -8 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.15 + i * 0.05 }}
-                        style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 12, color: T.textSub, lineHeight: 1.5 }}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          fontSize: 13,
+                          color: T.textSub,
+                          lineHeight: 1.4,
+                        }}
                       >
-                        <span style={{
-                          marginTop: 2, flexShrink: 0,
-                          width: 16, height: 16, borderRadius: 5,
-                          background: meta.lt, display: "flex", alignItems: "center", justifyContent: "center",
-                          fontSize: 9, color: meta.color, fontWeight: 800,
-                        }}>✓</span>
-                        {b}
-                      </motion.li>
+                        <FaCheckCircle size={14} color={meta.color} />
+                        <span>{b}</span>
+                      </li>
                     ))}
                   </ul>
 
+                  {/* Customer Badge */}
+                  <div style={{
+                    marginBottom: 16,
+                    padding: "8px 12px",
+                    background: T.bg,
+                    borderRadius: 4,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    justifyContent: "center",
+                    fontSize: 12,
+                    color: T.muted,
+                  }}>
+                    <CustomerBadge variant={key} size="md" />
+                    <span>Badge included</span>
+                  </div>
+
                   {/* Buy button */}
-                  <motion.button
-                    whileHover={{ scale: 1.03 }}
-                    whileTap={{ scale: 0.97 }}
+                  <button
                     onClick={() => buy(key)}
                     disabled={!!buyingPlan}
                     style={{
-                      width: "100%", padding: "12px 0", borderRadius: 12, border: "none",
-                      background: isBuying ? T.border : meta.color,
+                      width: "100%",
+                      padding: "10px 0",
+                      borderRadius: 4,
+                      border: "none",
+                      background: isBuying ? T.border : T.primary,
                       color: isBuying ? T.muted : "#fff",
-                      fontSize: 13, fontWeight: 800, cursor: buyingPlan ? "not-allowed" : "pointer",
-                      display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-                      transition: "background 0.18s",
-                      boxShadow: isBuying ? "none" : `0 4px 16px ${meta.color}40`,
+                      fontSize: 14,
+                      fontWeight: 700,
+                      cursor: buyingPlan ? "not-allowed" : "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 8,
+                      transition: "background 0.2s, opacity 0.2s",
                     }}
                   >
                     {isBuying ? (
                       <>
                         <span style={{
-                          width: 14, height: 14, borderRadius: "50%",
-                          border: `2px solid ${T.muted}`, borderTopColor: "transparent",
-                          animation: "spin 0.7s linear infinite", display: "inline-block",
+                          width: 14,
+                          height: 14,
+                          borderRadius: "50%",
+                          border: `2px solid ${T.muted}`,
+                          borderTopColor: "transparent",
+                          animation: "spin 0.7s linear infinite",
+                          display: "inline-block",
                         }} />
-                        Submitting…
+                        Processing...
                       </>
                     ) : (
-                      <>Buy {plan.label}</>
+                      <>
+                        <MdOutlineShoppingBag size={16} />
+                        Subscribe Now
+                      </>
                     )}
-                  </motion.button>
+                  </button>
                 </motion.div>
               );
             })}
           </motion.div>
         )}
 
-        {/* ── Footer note ──────────────────────────────────────────────────── */}
-        <motion.p
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}
-          style={{ textAlign: "center", marginTop: 28, fontSize: 12, color: T.muted }}
+        {/* ── Features footer ────────────────────────────────────────────── */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.3 }}
+          style={{
+            marginTop: 40,
+            padding: "28px 32px",
+            background: T.surface,
+            borderRadius: 8,
+            border: `1px solid ${T.border}`,
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+            gap: 24,
+          }}
         >
-          Payments are reviewed manually by admin · You'll receive confirmation by email
-        </motion.p>
+          {[
+            { icon: <FaShieldAlt size={18} />, text: "Secure Payment Processing" },
+            { icon: <FaClock size={18} />, text: "24-Hour Approval Time" },
+            { icon: <FaEnvelope size={18} />, text: "Email Confirmation Sent" },
+            { icon: <FaUserCheck size={18} />, text: "Manual Admin Review" },
+          ].map((item, i) => (
+            <div
+              key={i}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                justifyContent: "center",
+              }}
+            >
+              <div style={{
+                color: T.primary,
+                opacity: 0.7,
+              }}>
+                {item.icon}
+              </div>
+              <span style={{
+                fontSize: 13,
+                color: T.textSub,
+                fontWeight: 500,
+              }}>
+                {item.text}
+              </span>
+            </div>
+          ))}
+        </motion.div>
+
+        {/* ── Trust bar ───────────────────────────────────────────────────── */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.4 }}
+          style={{
+            marginTop: 20,
+            textAlign: "center",
+            fontSize: 12,
+            color: T.muted,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 20,
+            flexWrap: "wrap",
+          }}
+        >
+          <span>🔒 Secure & encrypted</span>
+          <span>•</span>
+          <span>💳 Multiple payment methods</span>
+          <span>•</span>
+          <span>✅ Verified by admin team</span>
+        </motion.div>
       </div>
 
       <style>{`
-        @keyframes spin  { to { transform: rotate(360deg); } }
+        @keyframes spin { to { transform: rotate(360deg); } }
         @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
-        input:focus { outline: none; }
+        
+        * {
+          box-sizing: border-box;
+        }
+        
+        button {
+          font-family: inherit;
+        }
+        
+        input::placeholder {
+          color: #B0B0C0;
+        }
       `}</style>
     </div>
   );

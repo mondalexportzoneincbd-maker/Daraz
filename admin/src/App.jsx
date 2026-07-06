@@ -9,9 +9,9 @@ import AdminVerificationPanel from "./pages/AdminVerificationPanel";
 import BanUnbanPanel from "./pages/AdminBanPanel";
 import AdminLayout from "./pages/AdminLayout";
 import { toast } from "react-toastify";
-import RecentLogins from './pages/RecentLogins';
 import CustomToastContainer from "./components/CustomToastContainer";
 import "react-toastify/dist/ReactToastify.css";
+import RecentLogins from './pages/RecentLogins';
 import CouponAdmin from "./components/CouponAdmin";
 import AdminUnlockPanel from './pages/AdminUnlockPanel';
 import Analytics from './pages/Analytics';
@@ -101,7 +101,7 @@ const App = () => {
               <Route path="analytics" element={<Analytics token={token} />} />
               <Route path="low-stock" element={<LowStockAlerts token={token} />} />
               <Route path="inventory" element={<InventoryManagement token={token} />} />
-              <Route path="recent-logins" element={<RecentLogins token={token} />} />
+               <Route path="recent-logins" element={<RecentLogins token={token} />} />
               <Route path="birthdays" element={<BirthdayList token={token} />} />
               <Route path="chat" element={<Chat />} />
               <Route path="withdrawals" element={<AdminWithdrawals token={token} />} />
