@@ -28,6 +28,7 @@ import {
   markAdminSellerRead,
 } from '../controllers/chatController.js';
 import userAuth from '../middleware/userAuth.js';
+import { requireSellerRole } from '../middleware/roleMiddleware.js';
 import adminAuth from '../middleware/adminAuth.js';
 import { Conversation } from '../models/chatModel.js';
 
@@ -89,19 +90,19 @@ router.get('/buyer/seller/conversation/:conversationId/messages', userAuth, getB
 router.post('/buyer/seller/conversation/:conversationId/send', userAuth, upload.array('files', 5), buyerSendToSellerByConversation);
 router.post('/buyer/seller/conversation/:conversationId/mark-read', userAuth, markBuyerSellerRead);
 
-router.post('/seller/buyer/:buyerId/send', userAuth, upload.array('files', 5), sellerSendToBuyer);
-router.get('/seller/buyer/conversations', userAuth, listBuyerSellerConversationsForSeller);
-router.get('/seller/buyer/conversation/:conversationId/messages', userAuth, getBuyerSellerMessages);
-router.post('/seller/buyer/conversation/:conversationId/send', userAuth, upload.array('files', 5), sellerSendToBuyerByConversation);
-router.post('/seller/buyer/conversation/:conversationId/mark-read', userAuth, markBuyerSellerRead);
+router.post('/seller/buyer/:buyerId/send', userAuth, requireSellerRole, upload.array('files', 5), sellerSendToBuyer);
+router.get('/seller/buyer/conversations', userAuth, requireSellerRole, listBuyerSellerConversationsForSeller);
+router.get('/seller/buyer/conversation/:conversationId/messages', userAuth, requireSellerRole, getBuyerSellerMessages);
+router.post('/seller/buyer/conversation/:conversationId/send', userAuth, requireSellerRole, upload.array('files', 5), sellerSendToBuyerByConversation);
+router.post('/seller/buyer/conversation/:conversationId/mark-read', userAuth, requireSellerRole, markBuyerSellerRead);
 
 
 // Admin ↔ Seller
-router.post('/seller/admin/send', userAuth, upload.array('files', 5), sellerSendToAdmin);
-router.get('/seller/admin/conversations', userAuth, listAdminSellerConversations);
-router.get('/seller/admin/conversation/:conversationId/messages', userAuth, getAdminSellerMessages);
-router.post('/seller/admin/conversation/:conversationId/send', userAuth, upload.array('files', 5), sellerSendToAdminByConversation);
-router.post('/seller/admin/conversation/:conversationId/mark-read', userAuth, (req, res) => {
+router.post('/seller/admin/send', userAuth, requireSellerRole, upload.array('files', 5), sellerSendToAdmin);
+router.get('/seller/admin/conversations', userAuth, requireSellerRole, listAdminSellerConversations);
+router.get('/seller/admin/conversation/:conversationId/messages', userAuth, requireSellerRole, getAdminSellerMessages);
+router.post('/seller/admin/conversation/:conversationId/send', userAuth, requireSellerRole, upload.array('files', 5), sellerSendToAdminByConversation);
+router.post('/seller/admin/conversation/:conversationId/mark-read', userAuth, requireSellerRole, (req, res) => {
   req.body.actor = 'seller';
   return markAdminSellerRead(req, res);
 });
