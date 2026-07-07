@@ -328,8 +328,8 @@ const Login = () => {
 
       // Handle successful authentication
       if (responseData.token) {
-        
-        localStorage.setItem("token", responseData.token);
+        localStorage.setItem("token", responseData.token)
+        setToken(responseData.token);
 
         // Ensure token is set before making any authenticated requests
         await new Promise(resolve => setTimeout(resolve, 50));
@@ -447,7 +447,7 @@ const Login = () => {
             <div className="max-w-md mx-auto">
               {/* Header */}
               <div className="mb-10 text-center">
-                
+
                 <div className="flex justify-center mb-4">
                   <img
                     src="/image/Oikkora.png"
