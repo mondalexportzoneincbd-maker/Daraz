@@ -8,6 +8,11 @@ import { HashRouter } from 'react-router-dom'
 import ShopContextProvider from './context/ShopContext.jsx' // This matches your export
 import { SellerProvider } from './context/SellerContext';
 
+const { pathname, search, hash } = window.location;
+if (pathname !== '/' && !hash) {
+  window.history.replaceState(null, '', `/#${pathname}${search}`);
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <HashRouter>
