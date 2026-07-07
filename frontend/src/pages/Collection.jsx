@@ -498,11 +498,9 @@ const Collection = () => {
 
   // Initialize search from URL query
   useEffect(() => {
-    const querySearch = searchParams.get('search') || '';
-    if (querySearch !== search) {
-      setSearch(querySearch);
-    }
-  }, [searchParams, search, setSearch]);
+    const querySearch = new URLSearchParams(location.search).get('search') || '';
+    setSearch((currentSearch) => (querySearch !== currentSearch ? querySearch : currentSearch));
+  }, [location.search, setSearch]);
 
   // Keep URL query in sync with search input (debounced to avoid UI flicker while typing/backspacing)
   useEffect(() => {
