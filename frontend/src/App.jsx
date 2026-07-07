@@ -2,7 +2,6 @@
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { useContext, useEffect } from 'react';
 import { ShopContext } from './context/ShopContext';
-import { SellerProvider } from './context/SellerContext';
 import TokenRefresh from './components/TokenRefresh';
 import Loading from './components/Loading';
 import Home from './pages/Home';
@@ -28,6 +27,7 @@ import BannedPage from './pages/BannedPage';
 import Wishlist from './pages/Wishlist';
 import Wallet from './pages/Wallet';
 import PrivateRoute from './components/PrivateRoute';
+import SellerRoute from './components/SellerRoute';
 import CouponSection from './components/CouponSection';
 import ChatWidget from './components/ChatWidget';
 import HelpCenter from './pages/HelpCenter';
@@ -141,8 +141,8 @@ const App = () => {
           <Route path="/my-bag" element={<PrivateRoute element={<Cart />} />} />
           <Route path="/checkout/place-order" element={<PrivateRoute element={<PlaceOrder />} />} />
           <Route path="/my-orders" element={<PrivateRoute element={<Orders />} />} />
-          <Route path="/seller/dashboard" element={<PrivateRoute element={<SellerDashboard />} />} />
-           <Route path="/seller/dashboard/add-product" element={<PrivateRoute element={<SellerAddProduct />} />} />
+          <Route path="/seller/dashboard" element={<SellerRoute element={<SellerDashboard />} />} />
+          <Route path="/seller/dashboard/add-product" element={<SellerRoute element={<SellerAddProduct />} />} />
           <Route path="/my-orders/:id/track" element={<PrivateRoute element={<TrackOrder />} />} />
           <Route path="/my-account/profile" element={<PrivateRoute element={<MyProfile />} />} />
           <Route path="/my-account/vouchers" element={<PrivateRoute element={<CouponSection />} />} />
@@ -153,7 +153,7 @@ const App = () => {
           <Route path="/my-account/affiliate" element={<PrivateRoute element={<AffiliateDashboard />} />} />
           <Route path="/my-account/notifications" element={<PrivateRoute element={<NotificationsPage />} />} />
           <Route path="/my-account/notifications/:id" element={<PrivateRoute element={<NotificationDetails />} />} />
-          <Route path="/seller/sponsored-ads" element={<PrivateRoute element={<SponsoredAdsSeller />} />} />
+          <Route path="/seller/sponsored-ads" element={<SellerRoute element={<SponsoredAdsSeller />} />} />
 
 
           {/* Special Pages */}
