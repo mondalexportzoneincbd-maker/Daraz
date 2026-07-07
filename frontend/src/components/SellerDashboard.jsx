@@ -2,6 +2,7 @@
 import React, { useState, useContext, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { SellerContext } from '../context/SellerContext';
 import { ShopContext } from '../context/ShopContext';
@@ -2186,15 +2187,15 @@ const SellerDashboard = () => {
                       </p>
                     </div>
                   </div>
-                  <a
-                    href="/seller/sponsored-ads"
+                  <Link
+                    to="/seller/sponsored-ads"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-600 transition-all duration-300 bg-white rounded-lg hover:bg-gray-50 hover:shadow-md whitespace-nowrap sm:gap-2 sm:px-4 sm:py-2 sm:text-sm"
                   >
                     Sponsor Now
                     <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
                     </svg>
-                  </a>
+                  </Link>
                 </div>
               </div>
             </div>
