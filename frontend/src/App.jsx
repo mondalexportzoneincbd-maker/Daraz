@@ -33,6 +33,7 @@ import ChatWidget from './components/ChatWidget';
 import HelpCenter from './pages/HelpCenter';
 import DownloadApp from './pages/DownloadApp';
 import SellerDashboard from './components/SellerDashboard';
+import SellerAddProduct from './pages/SellerAddProduct';
 import RulesAndRegulations from './pages/RulesAndRegulations';
 import FirstVisitPopup from './components/FirstVisitPopup';
 import LanguageCurrencySelector from './components/LanguageCurrencySelector';
@@ -141,6 +142,7 @@ const App = () => {
           <Route path="/checkout/place-order" element={<PrivateRoute element={<PlaceOrder />} />} />
           <Route path="/my-orders" element={<PrivateRoute element={<Orders />} />} />
           <Route path="/seller/dashboard" element={<PrivateRoute element={<SellerDashboard />} />} />
+           <Route path="/seller/dashboard/add-product" element={<PrivateRoute element={<SellerAddProduct />} />} />
           <Route path="/my-orders/:id/track" element={<PrivateRoute element={<TrackOrder />} />} />
           <Route path="/my-account/profile" element={<PrivateRoute element={<MyProfile />} />} />
           <Route path="/my-account/vouchers" element={<PrivateRoute element={<CouponSection />} />} />

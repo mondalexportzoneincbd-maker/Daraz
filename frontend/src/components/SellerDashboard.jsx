@@ -2,7 +2,7 @@
 import React, { useState, useContext, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { SellerContext } from '../context/SellerContext';
 import { ShopContext } from '../context/ShopContext';
@@ -1473,6 +1473,7 @@ const Analytics = ({
 const SellerDashboard = () => {
   const { dashboardData, fetchDashboardData, loading } = useContext(SellerContext);
   const { token, backendUrl } = useContext(ShopContext);
+  const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState('products');
   const initialProductForm = useMemo(() => ({
@@ -1490,7 +1491,7 @@ const SellerDashboard = () => {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [returnRequests, setReturnRequests] = useState([]);
-  const [showAddProduct, setShowAddProduct] = useState(false);
+  const [showEditProduct, setShowEditProduct] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [productToDelete, setProductToDelete] = useState(null);
   const [editingProduct, setEditingProduct] = useState(null);
@@ -1736,11 +1737,9 @@ const SellerDashboard = () => {
     setImagePreviews([]);
   }, [imagePreviews, initialProductForm]);
 
-  const openAddProductModal = useCallback(() => {
-    setEditingProduct(null);
-    resetProductForm();
-    setShowAddProduct(true);
-  }, [resetProductForm]);
+  const openAddProductPage = useCallback(() => {
+    navigate('/seller/dashboard/add-product');
+  }, [navigate]);
 
   const openEditProductModal = useCallback((product) => {
     imagePreviews.forEach((preview) => {
@@ -1760,7 +1759,7 @@ const SellerDashboard = () => {
       images: []
     });
     setImagePreviews((product.images || product.image || []).map((image) => getImageUrl(image)));
-    setShowAddProduct(true);
+    setShowEditProduct(true);
   }, [imagePreviews]);
 
   const handleImageChange = (e) => {
@@ -1780,42 +1779,6 @@ const SellerDashboard = () => {
     const previews = acceptedFiles.map(file => URL.createObjectURL(file));
     setImagePreviews(previews);
     e.target.value = '';
-  };
-
-  const handleAddProduct = async (e) => {
-    e.preventDefault();
-    setSubmitting(true);
-
-    try {
-      const formData = new FormData();
-      formData.append('name', productForm.name);
-      formData.append('description', productForm.description);
-      formData.append('price', productForm.price);
-      formData.append('category', productForm.category);
-      formData.append('subCategory', productForm.subCategory);
-      formData.append('stock', productForm.stock);
-      formData.append('discountType', productForm.discountType);
-      if (productForm.discountType === 'price' && productForm.discountPrice) formData.append('discountPrice', productForm.discountPrice);
-      if (productForm.discountType === 'percentage' && productForm.discountPercentage) formData.append('discountPercentage', productForm.discountPercentage);
-      if (productForm.images && productForm.images.length > 0) productForm.images.forEach((image) => formData.append('images', image));
-
-      const response = await axios.post(`${backendUrl}/api/seller/products`, formData, {
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' }
-      });
-
-      if (response.data.success) {
-        toast.success('Product added successfully');
-        setShowAddProduct(false);
-        resetProductForm();
-        fetchProducts();
-        fetchDashboardData();
-      }
-    } catch (error) {
-      console.error('Error adding product:', error);
-      toast.error(error.response?.data?.message || 'Failed to add product');
-    } finally {
-      setSubmitting(false);
-    }
   };
 
   const handleUpdateProduct = async (e) => {
@@ -1841,7 +1804,7 @@ const SellerDashboard = () => {
 
       if (response.data.success) {
         toast.success('Product updated successfully');
-        setShowAddProduct(false);
+        setShowEditProduct(false);
         setEditingProduct(null);
         resetProductForm();
         fetchProducts();
@@ -2046,7 +2009,7 @@ const SellerDashboard = () => {
                   </div>
                 )}
 
-                <button onClick={openAddProductModal} className="flex items-center justify-center w-full gap-2 py-3 text-white bg-orange-500 rounded-lg hover:bg-orange-600">
+                <button onClick={openAddProductPage} className="flex items-center justify-center w-full gap-2 py-3 text-white bg-orange-500 rounded-lg hover:bg-orange-600">
                   Add New Product
                 </button>
               </div>
@@ -2058,7 +2021,7 @@ const SellerDashboard = () => {
                     Your Products ({products.length})
                   </h2>
                   <button
-                    onClick={openAddProductModal}
+                    onClick={openAddProductPage}
                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-orange-500 rounded-lg hover:bg-orange-600 transition-colors sm:gap-2 sm:px-4 sm:py-2 sm:text-sm"
                   >
                     <IoAdd size={16} className="sm:w-5 sm:h-5" />
@@ -2122,7 +2085,7 @@ const SellerDashboard = () => {
                 <FaBoxes className="w-16 h-16 mx-auto mb-4 text-gray-400" />
                 <h3 className="mb-2 text-lg font-medium">No products yet</h3>
                 <p className="mb-4 text-sm text-gray-500">Get started by adding your first product</p>
-                <button onClick={openAddProductModal} className="px-4 py-2 text-sm text-white bg-orange-500 rounded-lg hover:bg-orange-600">
+                <button onClick={openAddProductPage} className="px-4 py-2 text-sm text-white bg-orange-500 rounded-lg hover:bg-orange-600">
                   Add Product
                 </button>
               </div>
@@ -2447,7 +2410,7 @@ const SellerDashboard = () => {
 
       {/* Product Modal */}
       <ProductModal
-        isOpen={showAddProduct}
+        isOpen={showEditProduct}
         editingProduct={editingProduct}
         productForm={productForm}
         setProductForm={setProductForm}
@@ -2458,11 +2421,11 @@ const SellerDashboard = () => {
         selectedCategory={selectedCategory}
         availableSubcategories={availableSubcategories}
         onClose={() => {
-          setShowAddProduct(false);
+          setShowEditProduct(false);
           setEditingProduct(null);
           resetProductForm();
         }}
-        onSubmit={editingProduct ? handleUpdateProduct : handleAddProduct}
+        onSubmit={handleUpdateProduct}
         onImageChange={handleImageChange}
       />
 
