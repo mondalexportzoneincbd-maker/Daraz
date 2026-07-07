@@ -1,5 +1,5 @@
 // components/SellerDashboard.jsx
-import React, { useState, useContext, useEffect, useMemo } from 'react';
+import React, { useState, useContext, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
@@ -356,6 +356,24 @@ const OrderDetailsModal = ({ order, isOpen, onClose, formatCurrency, getStatusCo
 
 // Product Modal Component
 const ProductModal = ({ isOpen, editingProduct, productForm, setProductForm, imagePreviews, setImagePreviews, submitting, availableCategories, selectedCategory, availableSubcategories, onClose, onSubmit, onImageChange }) => {
+  const subcategoryOptionsId = 'seller-product-subcategory-options';
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && !submitting) onClose();
+    };
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose, submitting]);
   if (!isOpen) return null;
 
   return (
@@ -365,7 +383,10 @@ const ProductModal = ({ isOpen, editingProduct, productForm, setProductForm, ima
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         className="fixed inset-0 z-50 flex items-end justify-center p-4 bg-black/50 md:items-center"
-        onClick={onClose}
+        onClick={() => {
+          if (!submitting) onClose();
+        }}
+        role="presentation"
       >
         <motion.div
           initial={{ y: "100%", opacity: 0 }}
@@ -374,14 +395,19 @@ const ProductModal = ({ isOpen, editingProduct, productForm, setProductForm, ima
           transition={{ type: "spring", damping: 25 }}
           className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white border border-gray-200 shadow-2xl rounded-t-xl md:rounded-xl"
           onClick={(e) => e.stopPropagation()}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="seller-product-modal-title"
         >
           <div className="sticky top-0 z-10 flex items-center justify-between p-4 bg-white border-b border-gray-200 md:p-6">
-            <h2 className="text-lg font-bold md:text-xl">
+            <h2 id="seller-product-modal-title" className="text-lg font-bold md:text-xl">
               {editingProduct ? 'Edit Product' : 'Add New Product'}
             </h2>
             <button
               onClick={onClose}
-              className="p-2 rounded-lg hover:bg-gray-100"
+              disabled={submitting}
+              aria-label="Close product form"
+              className="p-2 rounded-lg hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <IoClose size={24} />
             </button>
@@ -471,12 +497,18 @@ const ProductModal = ({ isOpen, editingProduct, productForm, setProductForm, ima
               <label className="block mb-2 text-sm font-medium">Subcategory</label>
               <input
                 type="text"
+                list={subcategoryOptionsId}
                 value={productForm.subCategory}
                 onChange={(e) => setProductForm({ ...productForm, subCategory: e.target.value })}
-                className="w-full px-4 py-3 text-gray-900 placeholder-gray-500 bg-white border border-gray-300 rounded-lg focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500"
-                placeholder={selectedCategory ? `Type a subcategory (e.g., ${availableSubcategories.slice(0, 3).map((sub) => sub.name).join(', ')})` : 'Select a category first'}
+                className="w-full px-4 py-3 text-gray-900 placeholder-gray-500 bg-white border border-gray-300 rounded-lg focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:bg-gray-100"
+                placeholder={selectedCategory ? `Type or choose a subcategory${availableSubcategories.length ? ` (e.g., ${availableSubcategories.slice(0, 3).map((sub) => sub.name).join(', ')})` : ''}` : 'Select a category first'}
                 disabled={!productForm.category}
               />
+              <datalist id={subcategoryOptionsId}>
+                {availableSubcategories.map((sub) => (
+                  <option key={sub._id || sub.slug || sub.name} value={sub.name} />
+                ))}
+              </datalist>
               <p className="mt-1 text-xs text-gray-500">
                 You can create a new subcategory under the selected category.
               </p>
@@ -594,7 +626,8 @@ const ProductModal = ({ isOpen, editingProduct, productForm, setProductForm, ima
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 py-3 text-sm border rounded-lg hover:bg-gray-50 md:text-base"
+                disabled={submitting}
+                className="flex-1 py-3 text-sm border rounded-lg hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 md:text-base"
               >
                 Cancel
               </button>
@@ -1442,14 +1475,7 @@ const SellerDashboard = () => {
   const { token, backendUrl } = useContext(ShopContext);
 
   const [activeTab, setActiveTab] = useState('products');
-  const [products, setProducts] = useState([]);
-  const [orders, setOrders] = useState([]);
-  const [returnRequests, setReturnRequests] = useState([]);
-  const [showAddProduct, setShowAddProduct] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [productToDelete, setProductToDelete] = useState(null);
-  const [editingProduct, setEditingProduct] = useState(null);
-  const [productForm, setProductForm] = useState({
+  const initialProductForm = useMemo(() => ({
     name: '',
     description: '',
     price: '',
@@ -1460,7 +1486,15 @@ const SellerDashboard = () => {
     discountPrice: '',
     discountPercentage: '',
     images: []
-  });
+  }), []);
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [returnRequests, setReturnRequests] = useState([]);
+  const [showAddProduct, setShowAddProduct] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [productToDelete, setProductToDelete] = useState(null);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [productForm, setProductForm] = useState(initialProductForm);
   const [submitting, setSubmitting] = useState(false);
   const [imagePreviews, setImagePreviews] = useState([]);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
@@ -1693,11 +1727,59 @@ const SellerDashboard = () => {
     }
   };
 
+
+  const resetProductForm = useCallback(() => {
+    imagePreviews.forEach((preview) => {
+      if (preview.startsWith('blob:')) URL.revokeObjectURL(preview);
+    });
+    setProductForm(initialProductForm);
+    setImagePreviews([]);
+  }, [imagePreviews, initialProductForm]);
+
+  const openAddProductModal = useCallback(() => {
+    setEditingProduct(null);
+    resetProductForm();
+    setShowAddProduct(true);
+  }, [resetProductForm]);
+
+  const openEditProductModal = useCallback((product) => {
+    imagePreviews.forEach((preview) => {
+      if (preview.startsWith('blob:')) URL.revokeObjectURL(preview);
+    });
+    setEditingProduct(product);
+    setProductForm({
+      name: product.name || '',
+      description: product.description || '',
+      price: product.price || '',
+      category: product.category || '',
+      subCategory: product.subCategory || '',
+      stock: product.stock || '',
+      discountType: product.discountType || 'none',
+      discountPrice: product.discountPrice || '',
+      discountPercentage: product.discountPercentage || '',
+      images: []
+    });
+    setImagePreviews((product.images || product.image || []).map((image) => getImageUrl(image)));
+    setShowAddProduct(true);
+  }, [imagePreviews]);
+
   const handleImageChange = (e) => {
     const files = Array.from(e.target.files || []);
-    setProductForm({ ...productForm, images: files });
-    const previews = files.map(file => URL.createObjectURL(file));
+    const maxFiles = 5;
+    const maxSizeInBytes = 5 * 1024 * 1024;
+    const acceptedFiles = files.slice(0, maxFiles).filter((file) => file.size <= maxSizeInBytes);
+
+    if (files.length > maxFiles) toast.warning(`Only the first ${maxFiles} images will be uploaded`);
+    if (acceptedFiles.length !== files.slice(0, maxFiles).length) toast.warning('Images larger than 5MB were skipped');
+
+    imagePreviews.forEach((preview) => {
+      if (preview.startsWith('blob:')) URL.revokeObjectURL(preview);
+    });
+
+    setProductForm({ ...productForm, images: acceptedFiles });
+    const previews = acceptedFiles.map(file => URL.createObjectURL(file));
     setImagePreviews(previews);
+    e.target.value = '';
   };
 
   const handleAddProduct = async (e) => {
@@ -1773,22 +1855,6 @@ const SellerDashboard = () => {
     }
   };
 
-  const resetProductForm = () => {
-    setProductForm({
-      name: '',
-      description: '',
-      price: '',
-      category: '',
-      subCategory: '',
-      stock: '',
-      discountType: 'none',
-      discountPrice: '',
-      discountPercentage: '',
-      images: []
-    });
-    setImagePreviews([]);
-  };
-
   const handleDeleteClick = (productId) => {
     const product = products.find(p => p._id === productId);
     setProductToDelete(product);
@@ -1842,10 +1908,16 @@ const SellerDashboard = () => {
     return colors[status] || 'bg-gray-100 text-gray-800 border-gray-200';
   };
 
-  const filteredProducts = products.filter(product =>
-    product.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    product.category?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredProducts = products.filter((product) => {
+    const matchesSearch =
+      product.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      product.category?.toLowerCase().includes(searchTerm.toLowerCase());
+
+    if (!matchesSearch) return false;
+    if (filterStatus === 'active') return product.isActive !== false;
+    if (filterStatus === 'low-stock') return Number(product.stock || 0) < 10;
+    return true;
+  });
 
   const filteredOrders = filterStatus === 'all' ? orders : orders.filter(order => order.status === filterStatus);
   const activeOrdersCount = ordersView === 'orders' ? orders.length : returnRequests.length;
@@ -1974,8 +2046,7 @@ const SellerDashboard = () => {
                   </div>
                 )}
 
-                <button onClick={() => setShowAddProduct(true)} className="flex items-center justify-center w-full gap-2 py-3 text-white bg-orange-500 rounded-lg hover:bg-orange-600">
-                  <IoAdd size={20} />
+                <button onClick={openAddProductModal} className="flex items-center justify-center w-full gap-2 py-3 text-white bg-orange-500 rounded-lg hover:bg-orange-600">
                   Add New Product
                 </button>
               </div>
@@ -1987,7 +2058,7 @@ const SellerDashboard = () => {
                     Your Products ({products.length})
                   </h2>
                   <button
-                    onClick={() => setShowAddProduct(true)}
+                    onClick={openAddProductModal}
                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-orange-500 rounded-lg hover:bg-orange-600 transition-colors sm:gap-2 sm:px-4 sm:py-2 sm:text-sm"
                   >
                     <IoAdd size={16} className="sm:w-5 sm:h-5" />
@@ -2051,7 +2122,7 @@ const SellerDashboard = () => {
                 <FaBoxes className="w-16 h-16 mx-auto mb-4 text-gray-400" />
                 <h3 className="mb-2 text-lg font-medium">No products yet</h3>
                 <p className="mb-4 text-sm text-gray-500">Get started by adding your first product</p>
-                <button onClick={() => setShowAddProduct(true)} className="px-4 py-2 text-sm text-white bg-orange-500 rounded-lg hover:bg-orange-600">
+                <button onClick={openAddProductModal} className="px-4 py-2 text-sm text-white bg-orange-500 rounded-lg hover:bg-orange-600">
                   Add Product
                 </button>
               </div>
@@ -2062,23 +2133,7 @@ const SellerDashboard = () => {
                     <MobileProductCard
                       key={product._id}
                       product={product}
-                      onEdit={(product) => {
-                        setEditingProduct(product);
-                        setProductForm({
-                          name: product.name || '',
-                          description: product.description || '',
-                          price: product.price || '',
-                          category: product.category || '',
-                          subCategory: product.subCategory || '',
-                          stock: product.stock || '',
-                          discountType: product.discountType || 'none',
-                          discountPrice: product.discountPrice || '',
-                          discountPercentage: product.discountPercentage || '',
-                          images: []
-                        });
-                        setImagePreviews([]);
-                        setShowAddProduct(true);
-                      }}
+                      onEdit={openEditProductModal}
                       onDelete={handleDeleteClick}
                       formatCurrency={formatCurrency}
                     />
@@ -2135,23 +2190,7 @@ const SellerDashboard = () => {
                               <td className="px-6 py-4">
                                 <div className="flex gap-2">
                                   <button
-                                    onClick={() => {
-                                      setEditingProduct(product);
-                                      setProductForm({
-                                        name: product.name || '',
-                                        description: product.description || '',
-                                        price: product.price || '',
-                                        category: product.category || '',
-                                        subCategory: product.subCategory || '',
-                                        stock: product.stock || '',
-                                        discountType: product.discountType || 'none',
-                                        discountPrice: product.discountPrice || '',
-                                        discountPercentage: product.discountPercentage || '',
-                                        images: []
-                                      });
-                                      setImagePreviews([]);
-                                      setShowAddProduct(true);
-                                    }}
+                                    onClick={() => openEditProductModal(product)}
                                     className="p-2 text-blue-600 rounded-lg hover:bg-blue-50"
                                   >
                                     <IoCreate className="text-lg" />
@@ -2452,4 +2491,4 @@ const SellerDashboard = () => {
   );
 };
 
-export default SellerDashboard; 
+export default SellerDashboard;
