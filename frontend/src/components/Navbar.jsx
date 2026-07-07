@@ -391,6 +391,7 @@ const MobileMenu = ({ isOpen, onClose, categories, user, sellerStatus, sellerDel
                   <BsPercent size={18} />
                   <span>Vouchers</span>
                 </Link>
+                
                 <Link
                   to="/rules-and-regulations/all"
                   onClick={onClose}
@@ -399,6 +400,15 @@ const MobileMenu = ({ isOpen, onClose, categories, user, sellerStatus, sellerDel
                 >
                   <BsRulers size={18} />
                   <span>Rules & Regulations</span>
+                </Link>
+                <Link
+                  to="/my-account/membership"
+                  onClick={onClose}
+                  className={`flex items-center gap-3 p-2.5 rounded-lg text-sm ${theme === 'dark' ? 'hover:bg-gray-800 text-gray-300' : 'hover:bg-orange-50 text-gray-700'
+                    }`}
+                >
+                  <IoChevronDown size={18} />
+                  <span>Premium Membership</span>
                 </Link>
                 <Link
                   to="/sellers"
