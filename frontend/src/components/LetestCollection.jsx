@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useState, useRef } from "react";
 import { ShopContext } from "../context/ShopContext";
 import Title from "./Title";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -26,6 +26,19 @@ import {
   TrendingUp
 } from "lucide-react";
 
+const hasSellerDiscount = (product) => {
+  const basePrice = Number(product?.price) || 0;
+  const finalPrice = Number(product?.finalPrice);
+  const discountPrice = Number(product?.discountPrice);
+  const discountPercentage = Number(product?.discountPercentage);
+
+  return (
+    (Number.isFinite(discountPercentage) && discountPercentage > 0) ||
+    (Number.isFinite(discountPrice) && discountPrice > 0 && discountPrice < basePrice) ||
+    (Number.isFinite(finalPrice) && finalPrice > 0 && finalPrice < basePrice)
+  );
+};
+
 const LatestCollection = () => {
   const { products, addToCart, toggleWishlist, wishlist, theme } = useContext(ShopContext);
   const [latestProducts, setLatestProducts] = useState([]);
@@ -35,7 +48,7 @@ const LatestCollection = () => {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [priceRange, setPriceRange] = useState({ min: 0, max: 10000 });
   const [showFilters, setShowFilters] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(8);
+  const [visibleCount, setVisibleCount] = useState(10);
   const navigate = useNavigate();
 
   // Extract unique categories
@@ -45,7 +58,7 @@ const LatestCollection = () => {
   const maxPrice = Math.max(...products.map(p => p.price), 10000);
 
   useEffect(() => {
-    let filtered = Array.isArray(products) ? [...products] : [];
+    let filtered = Array.isArray(products) ? products.filter((product) => !hasSellerDiscount(product)) : [];
 
     // Filter by category
     if (selectedCategory !== "all") {
@@ -78,12 +91,9 @@ const LatestCollection = () => {
     }
 
     // Get latest (new arrivals)
-    setLatestProducts(filtered.slice(0, 20)); // Keep more for "Load More"
+    setLatestProducts(filtered.slice(0, 10));
   }, [products, sortBy, selectedCategory, priceRange]);
 
-  const loadMore = () => {
-    setVisibleCount(prev => Math.min(prev + 4, latestProducts.length));
-  };
 
   const onQuickAdd = (e, item) => {
     e.stopPropagation();
@@ -196,10 +206,10 @@ const LatestCollection = () => {
 
                 {/* Stock Status */}
                 <div className={`mb-4 p-3 rounded-lg ${product.stock > 10
-                    ? theme === 'dark' ? 'bg-green-900/20 text-green-300' : 'bg-green-50 text-green-600'
-                    : product.stock > 0
-                      ? theme === 'dark' ? 'bg-orange-900/20 text-orange-300' : 'bg-orange-50 text-orange-600'
-                      : theme === 'dark' ? 'bg-red-900/20 text-red-300' : 'bg-red-50 text-red-600'
+                  ? theme === 'dark' ? 'bg-green-900/20 text-green-300' : 'bg-green-50 text-green-600'
+                  : product.stock > 0
+                    ? theme === 'dark' ? 'bg-orange-900/20 text-orange-300' : 'bg-orange-50 text-orange-600'
+                    : theme === 'dark' ? 'bg-red-900/20 text-red-300' : 'bg-red-50 text-red-600'
                   }`}>
                   <div className="flex items-center gap-2">
                     {product.stock > 10 ? (
@@ -230,8 +240,8 @@ const LatestCollection = () => {
                     onClick={() => onQuickAdd({ stopPropagation: () => { } }, product)}
                     disabled={product.stock <= 0}
                     className={`flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-lg font-medium ${theme === 'dark'
-                        ? 'bg-orange-600 hover:bg-orange-700 text-white'
-                        : 'bg-orange-500 hover:bg-orange-600 text-white'
+                      ? 'bg-orange-600 hover:bg-orange-700 text-white'
+                      : 'bg-orange-500 hover:bg-orange-600 text-white'
                       } disabled:opacity-50 disabled:cursor-not-allowed`}
                   >
                     <ShoppingCart size={18} />
@@ -240,8 +250,8 @@ const LatestCollection = () => {
                   <button
                     onClick={() => navigate(`/products/${product._id}`)}
                     className={`px-6 py-3 rounded-lg font-medium border ${theme === 'dark'
-                        ? 'border-gray-700 text-gray-300 hover:bg-gray-700'
-                        : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                      ? 'border-gray-700 text-gray-300 hover:bg-gray-700'
+                      : 'border-gray-300 text-gray-700 hover:bg-gray-50'
                       }`}
                   >
                     View Details
@@ -302,8 +312,8 @@ const LatestCollection = () => {
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
                   className={`px-3 py-1.5 text-sm rounded-lg border ${theme === 'dark'
-                      ? 'bg-gray-700 border-gray-600 text-gray-200'
-                      : 'bg-white border-gray-300 text-gray-700'
+                    ? 'bg-gray-700 border-gray-600 text-gray-200'
+                    : 'bg-white border-gray-300 text-gray-700'
                     }`}
                 >
                   {categories.map(cat => (
@@ -325,8 +335,8 @@ const LatestCollection = () => {
                   value={priceRange.min}
                   onChange={(e) => setPriceRange(prev => ({ ...prev, min: Number(e.target.value) }))}
                   className={`w-20 px-2 py-1.5 text-sm rounded-lg border ${theme === 'dark'
-                      ? 'bg-gray-700 border-gray-600 text-gray-200'
-                      : 'bg-white border-gray-300 text-gray-700'
+                    ? 'bg-gray-700 border-gray-600 text-gray-200'
+                    : 'bg-white border-gray-300 text-gray-700'
                     }`}
                 />
                 <span>-</span>
@@ -336,8 +346,8 @@ const LatestCollection = () => {
                   value={priceRange.max}
                   onChange={(e) => setPriceRange(prev => ({ ...prev, max: Number(e.target.value) }))}
                   className={`w-20 px-2 py-1.5 text-sm rounded-lg border ${theme === 'dark'
-                      ? 'bg-gray-700 border-gray-600 text-gray-200'
-                      : 'bg-white border-gray-300 text-gray-700'
+                    ? 'bg-gray-700 border-gray-600 text-gray-200'
+                    : 'bg-white border-gray-300 text-gray-700'
                     }`}
                 />
               </div>
@@ -351,8 +361,8 @@ const LatestCollection = () => {
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
                   className={`px-3 py-1.5 text-sm rounded-lg border ${theme === 'dark'
-                      ? 'bg-gray-700 border-gray-600 text-gray-200'
-                      : 'bg-white border-gray-300 text-gray-700'
+                    ? 'bg-gray-700 border-gray-600 text-gray-200'
+                    : 'bg-white border-gray-300 text-gray-700'
                     }`}
                 >
                   <option value="newest">Newest</option>
@@ -510,21 +520,19 @@ const LatestCollection = () => {
           })}
         </div>
 
-        {/* Load More */}
-        {visibleCount < latestProducts.length && (
-          <div className="flex justify-center mt-8">
-            <button
-              onClick={loadMore}
-              className={`flex items-center gap-2 px-6 py-3 text-sm font-medium rounded-lg border ${theme === 'dark'
-                  ? 'bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700'
-                  : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
-                }`}
-            >
-              Load More Products
-              <ChevronDown size={16} />
-            </button>
-          </div>
-        )}
+        {/* Explore all collection */}
+        <div className="flex justify-center mt-8">
+          <Link
+            to="/boutique"
+            className={`flex items-center gap-2 px-6 py-3 text-sm font-medium rounded-lg border ${theme === 'dark'
+              ? 'bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700'
+              : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+              }`}
+          >
+            Explore All Collection
+            <ArrowRight size={16} />
+          </Link>
+        </div>
 
         {/* Trust Badges */}
         <div className={`grid grid-cols-2 gap-4 p-6 mt-12 rounded-lg border md:grid-cols-4 ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-gray-50 border-gray-200'

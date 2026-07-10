@@ -2514,6 +2514,7 @@ router.post(
         discountType: normalizedDiscountType,
         discountPrice: resolvedDiscountPrice,
         discountPercentage: resolvedDiscountPercentage,
+        isFlashSale: normalizedDiscountType !== 'none',
         category: selectedCategory.name,
         subCategory: resolvedSubCategory || undefined,
         stock: Number(stock) || 0,
@@ -2669,6 +2670,7 @@ router.put(
           product.discountPercentage = resolvedDiscountPercentage;
           product.finalPrice = Number((basePrice - (basePrice * resolvedDiscountPercentage) / 100).toFixed(2));
         }
+        product.isFlashSale = normalizedDiscountType !== 'none';
       }
 
       // Image update
