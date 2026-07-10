@@ -91,14 +91,26 @@ const getFlashSales = async (req, res) => {
     try {
         const now = new Date();
         const products = await productModel.find({
-            isFlashSale: true,
             isActive: true,
             approvalStatus: 'approved',
-            flashStart: { $lte: now },
-            flashEnd: { $gte: now },
-            $expr: { $lt: ['$soldFlash', '$flashStock'] }
+            $or: [
+                {
+                    isFlashSale: true,
+                    flashStart: { $lte: now },
+                    flashEnd: { $gte: now },
+                    $expr: { $lt: ['$soldFlash', '$flashStock'] }
+                },
+                {
+                    discountType: 'price',
+                    discountPrice: { $gt: 0 }
+                },
+                {
+                    discountType: 'percentage',
+                    discountPercentage: { $gt: 0 }
+                }
+            ]
         })
-            .sort({ flashEnd: 1, createdAt: -1 })
+            .sort({ isFlashSale: -1, flashEnd: 1, createdAt: -1 })
             .lean();
 
         return res.json({ success: true, products });

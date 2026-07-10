@@ -151,11 +151,13 @@ const Hero = () => {
   }, [availableCategories, products]);
 
   const flashSaleProducts = useMemo(() => {
-    const discountedProducts = products
+    return products
       .filter((product) => {
-        const hasDiscountPrice = Number(product?.discountPrice) > 0;
+        const originalPrice = Number(product?.price) || 0;
+        const finalPrice = Number(product?.finalPrice) || Number(product?.discountPrice) || originalPrice;
+        const hasDiscountPrice = Number(product?.discountPrice) > 0 && Number(product?.discountPrice) < originalPrice;
         const hasDiscountPercentage = Number(product?.discountPercentage) > 0;
-        return hasDiscountPrice || hasDiscountPercentage;
+        return hasDiscountPrice || hasDiscountPercentage || finalPrice < originalPrice;
       })
       .map((product) => {
         const originalPrice = Number(product.price) || 0;
@@ -175,21 +177,8 @@ const Hero = () => {
           sold: Number(product.soldCount) || 0
         };
       })
+      .filter((product) => product.discount > 0)
       .sort((a, b) => b.discount - a.discount);
-
-    if (discountedProducts.length) {
-      return discountedProducts;
-    }
-
-    return products.slice(0, 6).map((product) => ({
-      id: product._id,
-      name: product.name,
-      price: Number(product.finalPrice) || Number(product.price) || 0,
-      originalPrice: Number(product.price) || 0,
-      discount: Number(product.discountPercentage) || 0,
-      image: product?.images?.[0] || 'https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=200',
-      sold: Number(product.soldCount) || 0
-    }));
   }, [products]);
 
   const specialOfferProducts = useMemo(() => {
@@ -420,8 +409,8 @@ const Hero = () => {
                     key={index}
                     onClick={() => setCurrentSlide(index)}
                     className={`transition-all duration-300 rounded-full ${index === currentSlide
-                        ? 'w-4 sm:w-8 h-1.5 sm:h-2 bg-white'
-                        : 'w-1.5 sm:w-2 h-1.5 sm:h-2 bg-white/50 hover:bg-white/80'
+                      ? 'w-4 sm:w-8 h-1.5 sm:h-2 bg-white'
+                      : 'w-1.5 sm:w-2 h-1.5 sm:h-2 bg-white/50 hover:bg-white/80'
                       }`}
                   />
                 ))}
@@ -431,45 +420,47 @@ const Hero = () => {
 
           {/* Right Side Promo Cards - Desktop Only */}
           <div className="hidden space-y-4 xl:block xl:w-80">
-            <div className={`${themeStyles.card} rounded-lg shadow-sm border ${themeStyles.border} p-4`}>
-              <div className="flex items-center gap-2 mb-3">
-                <IoFlash className="w-5 h-5 text-orange-500" />
-                <h3 className={`font-semibold ${themeStyles.text.primary}`}>Flash Sale</h3>
-              </div>
-              <div className="space-y-3">
-                {flashSaleProducts.slice(0, 2).map(product => (
-                  <Link
-                    key={product.id}
-                    to={`/products/${product.id}`}
-                    className={`flex gap-3 p-2 transition-colors rounded-lg ${themeStyles.hover}`}
-                  >
-                    <div className="flex-shrink-0 w-16 h-16 overflow-hidden bg-gray-200 rounded-lg">
-                      <img src={product.image} alt={product.name} className="object-cover w-full h-full" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h4 className={`text-sm font-medium line-clamp-2 ${themeStyles.text.primary}`}>
-                        {product.name}
-                      </h4>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="font-bold text-orange-600">{currency}{product.price}</span>
-                        <span className={`text-xs line-through ${themeStyles.text.secondary}`}>
-                          {currency}{product.originalPrice}
-                        </span>
+            {flashSaleProducts.length > 0 && (
+              <div className={`${themeStyles.card} rounded-lg shadow-sm border ${themeStyles.border} p-4`}>
+                <div className="flex items-center gap-2 mb-3">
+                  <IoFlash className="w-5 h-5 text-orange-500" />
+                  <h3 className={`font-semibold ${themeStyles.text.primary}`}>Flash Sale</h3>
+                </div>
+                <div className="space-y-3">
+                  {flashSaleProducts.slice(0, 2).map(product => (
+                    <Link
+                      key={product.id}
+                      to={`/products/${product.id}`}
+                      className={`flex gap-3 p-2 transition-colors rounded-lg ${themeStyles.hover}`}
+                    >
+                      <div className="flex-shrink-0 w-16 h-16 overflow-hidden bg-gray-200 rounded-lg">
+                        <img src={product.image} alt={product.name} className="object-cover w-full h-full" />
                       </div>
-                      <div className="flex items-center gap-1 mt-1">
-                        <div className="flex-1 h-1 overflow-hidden bg-gray-200 rounded-full">
-                          <div
-                            className="h-full bg-orange-500 rounded-full"
-                            style={{ width: `${Math.min((product.sold / 1000) * 100, 100)}%` }}
-                          ></div>
+                      <div className="flex-1 min-w-0">
+                        <h4 className={`text-sm font-medium line-clamp-2 ${themeStyles.text.primary}`}>
+                          {product.name}
+                        </h4>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="font-bold text-orange-600">{currency}{product.price}</span>
+                          <span className={`text-xs line-through ${themeStyles.text.secondary}`}>
+                            {currency}{product.originalPrice}
+                          </span>
                         </div>
-                        <span className={`text-xs ${themeStyles.text.secondary}`}>{product.sold} sold</span>
+                        <div className="flex items-center gap-1 mt-1">
+                          <div className="flex-1 h-1 overflow-hidden bg-gray-200 rounded-full">
+                            <div
+                              className="h-full bg-orange-500 rounded-full"
+                              style={{ width: `${Math.min((product.sold / 1000) * 100, 100)}%` }}
+                            ></div>
+                          </div>
+                          <span className={`text-xs ${themeStyles.text.secondary}`}>{product.sold} sold</span>
+                        </div>
                       </div>
-                    </div>
-                  </Link>
-                ))}
+                    </Link>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className={`${themeStyles.card} rounded-lg shadow-sm border ${themeStyles.border} p-4`}>
               <div className="flex items-center justify-between mb-3">
@@ -503,78 +494,80 @@ const Hero = () => {
         </div>
 
         {/* Flash Sale Section - Responsive */}
-        <div className={`mt-4 sm:mt-6 ${themeStyles.card} rounded-lg shadow-sm border ${themeStyles.border} p-3 sm:p-4`}>
-          <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2">
-                <IoFlash className="w-5 h-5 text-orange-500 sm:w-6 sm:h-6" />
-                <h2 className={`text-lg font-bold sm:text-xl ${themeStyles.text.primary}`}>Flash Sale</h2>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className={`text-xs sm:text-sm ${themeStyles.text.secondary}`}>Ends in</span>
-                <div className="flex gap-1">
-                  <div className="px-1.5 py-1 font-mono text-xs text-white bg-gray-800 rounded sm:px-2 sm:py-1 sm:text-sm">
-                    {formatNumber(timeLeft.hours)}
-                  </div>
-                  <span className={`text-xs sm:text-sm ${themeStyles.text.secondary}`}>:</span>
-                  <div className="px-1.5 py-1 font-mono text-xs text-white bg-gray-800 rounded sm:px-2 sm:py-1 sm:text-sm">
-                    {formatNumber(timeLeft.minutes)}
-                  </div>
-                  <span className={`text-xs sm:text-sm ${themeStyles.text.secondary}`}>:</span>
-                  <div className="px-1.5 py-1 font-mono text-xs text-white bg-gray-800 rounded sm:px-2 sm:py-1 sm:text-sm">
-                    {formatNumber(timeLeft.seconds)}
-                  </div>
+        {flashSaleProducts.length > 0 && (
+          <div className={`mt-4 sm:mt-6 ${themeStyles.card} rounded-lg shadow-sm border ${themeStyles.border} p-3 sm:p-4`}>
+            <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <IoFlash className="w-5 h-5 text-orange-500 sm:w-6 sm:h-6" />
+                  <h2 className={`text-lg font-bold sm:text-xl ${themeStyles.text.primary}`}>Flash Sale</h2>
                 </div>
-              </div>
-            </div>
-            <Link to="/flash-sales" className="flex items-center gap-1 text-xs font-medium text-orange-600 sm:text-sm hover:text-orange-700">
-              View All <IoChevronForward className="w-3 h-3 sm:w-4 sm:h-4" />
-            </Link>
-          </div>
-
-          {/* Flash Sale Products Grid - Responsive */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-            {flashSaleProducts.slice(0, isMobile ? 4 : 6).map(product => (
-              <Link
-                key={product.id}
-                to={`/products/${product.id}`}
-                className="group"
-              >
-                <div className="relative">
-                  <div className="absolute z-10 px-1.5 py-0.5 text-[10px] font-bold text-white bg-red-500 rounded sm:px-2 sm:py-1 sm:text-xs top-2 left-2">
-                    -{product.discount}%
-                  </div>
-                  <div className="mb-2 overflow-hidden bg-gray-200 rounded-lg aspect-square">
-                    <img
-                      src={product.image}
-                      alt={product.name}
-                      className="object-cover w-full h-full transition-transform duration-300 group-hover:scale-105"
-                      loading="lazy"
-                    />
-                  </div>
-                  <h3 className={`text-xs font-medium line-clamp-2 mb-1 sm:text-sm ${themeStyles.text.primary}`}>
-                    {product.name}
-                  </h3>
-                  <div className="flex items-baseline gap-1 mb-1 sm:gap-2">
-                    <span className="text-xs font-bold text-orange-600 sm:text-sm">{currency}{product.price}</span>
-                    <span className={`text-[10px] line-through sm:text-xs ${themeStyles.text.secondary}`}>
-                      {currency}{product.originalPrice}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <div className="flex-1 h-1 overflow-hidden bg-gray-200 rounded-full">
-                      <div
-                        className="h-full bg-orange-500 rounded-full"
-                        style={{ width: `${Math.min((product.sold / 1000) * 100, 100)}%` }}
-                      ></div>
+                <div className="flex items-center gap-2">
+                  <span className={`text-xs sm:text-sm ${themeStyles.text.secondary}`}>Ends in</span>
+                  <div className="flex gap-1">
+                    <div className="px-1.5 py-1 font-mono text-xs text-white bg-gray-800 rounded sm:px-2 sm:py-1 sm:text-sm">
+                      {formatNumber(timeLeft.hours)}
                     </div>
-                    <span className={`text-[10px] ${themeStyles.text.secondary}`}>{product.sold} sold</span>
+                    <span className={`text-xs sm:text-sm ${themeStyles.text.secondary}`}>:</span>
+                    <div className="px-1.5 py-1 font-mono text-xs text-white bg-gray-800 rounded sm:px-2 sm:py-1 sm:text-sm">
+                      {formatNumber(timeLeft.minutes)}
+                    </div>
+                    <span className={`text-xs sm:text-sm ${themeStyles.text.secondary}`}>:</span>
+                    <div className="px-1.5 py-1 font-mono text-xs text-white bg-gray-800 rounded sm:px-2 sm:py-1 sm:text-sm">
+                      {formatNumber(timeLeft.seconds)}
+                    </div>
                   </div>
                 </div>
+              </div>
+              <Link to="/flash-sales" className="flex items-center gap-1 text-xs font-medium text-orange-600 sm:text-sm hover:text-orange-700">
+                View All <IoChevronForward className="w-3 h-3 sm:w-4 sm:h-4" />
               </Link>
-            ))}
+            </div>
+
+            {/* Flash Sale Products Grid - Responsive */}
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+              {flashSaleProducts.slice(0, isMobile ? 4 : 6).map(product => (
+                <Link
+                  key={product.id}
+                  to={`/products/${product.id}`}
+                  className="group"
+                >
+                  <div className="relative">
+                    <div className="absolute z-10 px-1.5 py-0.5 text-[10px] font-bold text-white bg-red-500 rounded sm:px-2 sm:py-1 sm:text-xs top-2 left-2">
+                      -{product.discount}%
+                    </div>
+                    <div className="mb-2 overflow-hidden bg-gray-200 rounded-lg aspect-square">
+                      <img
+                        src={product.image}
+                        alt={product.name}
+                        className="object-cover w-full h-full transition-transform duration-300 group-hover:scale-105"
+                        loading="lazy"
+                      />
+                    </div>
+                    <h3 className={`text-xs font-medium line-clamp-2 mb-1 sm:text-sm ${themeStyles.text.primary}`}>
+                      {product.name}
+                    </h3>
+                    <div className="flex items-baseline gap-1 mb-1 sm:gap-2">
+                      <span className="text-xs font-bold text-orange-600 sm:text-sm">{currency}{product.price}</span>
+                      <span className={`text-[10px] line-through sm:text-xs ${themeStyles.text.secondary}`}>
+                        {currency}{product.originalPrice}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <div className="flex-1 h-1 overflow-hidden bg-gray-200 rounded-full">
+                        <div
+                          className="h-full bg-orange-500 rounded-full"
+                          style={{ width: `${Math.min((product.sold / 1000) * 100, 100)}%` }}
+                        ></div>
+                      </div>
+                      <span className={`text-[10px] ${themeStyles.text.secondary}`}>{product.sold} sold</span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Category Grid - Desktop */}
         <div className={`hidden mt-6 lg:block ${themeStyles.card} rounded-lg shadow-sm border ${themeStyles.border} p-4`}>
@@ -648,25 +641,27 @@ const Hero = () => {
 
         {/* Mobile Promo Cards - Hidden on desktop */}
         <div className="grid grid-cols-2 gap-2 mt-4 xl:hidden">
-          <div className={`${themeStyles.card} rounded-lg shadow-sm border ${themeStyles.border} p-3`}>
-            <div className="flex items-center gap-2 mb-2">
-              <IoFlash className="w-4 h-4 text-orange-500" />
-              <h3 className={`text-sm font-semibold ${themeStyles.text.primary}`}>Flash Sale</h3>
+          {flashSaleProducts.length > 0 && (
+            <div className={`${themeStyles.card} rounded-lg shadow-sm border ${themeStyles.border} p-3`}>
+              <div className="flex items-center gap-2 mb-2">
+                <IoFlash className="w-4 h-4 text-orange-500" />
+                <h3 className={`text-sm font-semibold ${themeStyles.text.primary}`}>Flash Sale</h3>
+              </div>
+              <div className="space-y-2">
+                {flashSaleProducts.slice(0, 1).map(product => (
+                  <Link key={product.id} to={`/products/${product.id}`} className="flex gap-2">
+                    <div className="flex-shrink-0 w-12 h-12 bg-gray-200 rounded-lg">
+                      <img src={product.image} alt={product.name} className="object-cover w-full h-full rounded-lg" />
+                    </div>
+                    <div>
+                      <h4 className={`text-xs font-medium line-clamp-2 ${themeStyles.text.primary}`}>{product.name}</h4>
+                      <span className="text-xs font-bold text-orange-600">{currency}{product.price}</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
             </div>
-            <div className="space-y-2">
-              {flashSaleProducts.slice(0, 1).map(product => (
-                <Link key={product.id} to={`/products/${product.id}`} className="flex gap-2">
-                  <div className="flex-shrink-0 w-12 h-12 bg-gray-200 rounded-lg">
-                    <img src={product.image} alt={product.name} className="object-cover w-full h-full rounded-lg" />
-                  </div>
-                  <div>
-                    <h4 className={`text-xs font-medium line-clamp-2 ${themeStyles.text.primary}`}>{product.name}</h4>
-                    <span className="text-xs font-bold text-orange-600">{currency}{product.price}</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
+          )}
           <div className={`${themeStyles.card} rounded-lg shadow-sm border ${themeStyles.border} p-3`}>
             <div className="flex items-center gap-2 mb-2">
               <MdLocalOffer className="w-4 h-4 text-orange-500" />

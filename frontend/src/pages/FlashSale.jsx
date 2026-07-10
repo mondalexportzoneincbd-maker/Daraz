@@ -54,8 +54,25 @@ const FlashSale = () => {
 
     const activeSales = useMemo(() => {
         const now = Date.now() + tick * 0;
-        return flashSales.filter((product) => new Date(product.flashEnd).getTime() > now);
+        return flashSales.filter((product) => {
+            if (!product.flashEnd) return true;
+            return new Date(product.flashEnd).getTime() > now;
+        });
     }, [flashSales, tick]);
+
+    const getSalePrice = (product) => {
+        const basePrice = Number(product?.price) || 0;
+        const finalPrice = Number(product?.finalPrice);
+        const discountPrice = Number(product?.discountPrice);
+        const discountPercentage = Number(product?.discountPercentage);
+
+        if (Number.isFinite(finalPrice) && finalPrice > 0 && finalPrice < basePrice) return finalPrice;
+        if (Number.isFinite(discountPrice) && discountPrice > 0 && discountPrice < basePrice) return discountPrice;
+        if (Number.isFinite(discountPercentage) && discountPercentage > 0 && discountPercentage < 100) {
+            return Number((basePrice - (basePrice * discountPercentage) / 100).toFixed(2));
+        }
+        return basePrice;
+    };
 
     if (loading) {
         return <div className="px-4 py-16 text-center text-gray-600">Loading flash sales...</div>;
@@ -83,6 +100,7 @@ const FlashSale = () => {
                         const total = Math.max(Number(product.flashStock || 0), 1);
                         const progress = Math.min(100, Math.round((sold / total) * 100));
                         const image = Array.isArray(product.image) ? product.image[0] : Array.isArray(product.images) ? product.images[0] : product.image || product.images;
+                        const salePrice = getSalePrice(product);
 
                         return (
                             <Link key={product._id} to={`/products/${product._id}`} className="overflow-hidden transition bg-white border shadow-sm rounded-2xl hover:-translate-y-1 hover:shadow-lg">
@@ -93,10 +111,14 @@ const FlashSale = () => {
                                 <div className="p-4">
                                     <h2 className="font-semibold text-gray-900 line-clamp-2">{product.name}</h2>
                                     <div className="flex items-center gap-2 mt-3">
-                                        <span className="text-lg font-bold text-red-600">{formatCurrency(product.discountPrice)}</span>
+                                        <span className="text-lg font-bold text-red-600">{formatCurrency(salePrice)}</span>
                                         <span className="text-sm text-gray-400 line-through">{formatCurrency(product.price)}</span>
                                     </div>
-                                    <div className="mt-3 text-sm font-medium text-gray-700">Ends in {getTimeLeft(product.flashEnd)}</div>
+                                    {product.flashEnd ? (
+                                        <div className="mt-3 text-sm font-medium text-gray-700">Ends in {getTimeLeft(product.flashEnd)}</div>
+                                    ) : (
+                                        <div className="mt-3 text-sm font-medium text-gray-700">Seller discount</div>
+                                    )}
                                     <div className="mt-3">
                                         <div className="flex justify-between mb-1 text-xs text-gray-500">
                                             <span>Sold {sold}</span>
