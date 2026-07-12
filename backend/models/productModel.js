@@ -1,5 +1,32 @@
 import mongoose from 'mongoose';
 
+const PRODUCT_ID_PREFIX = 'OG-';
+const PRODUCT_ID_RANDOM_MIN = 10000000;
+const PRODUCT_ID_RANDOM_MAX = 99999999;
+
+const generateProductId = () => (
+  `${PRODUCT_ID_PREFIX}${Math.floor(
+    PRODUCT_ID_RANDOM_MIN + Math.random() * (PRODUCT_ID_RANDOM_MAX - PRODUCT_ID_RANDOM_MIN + 1)
+  )}`
+);
+
+const assignUniqueProductId = async (product) => {
+  if (product.sku) return;
+
+  const maxAttempts = 10;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const candidate = generateProductId();
+    const existingProduct = await product.constructor.exists({ sku: candidate });
+    if (!existingProduct) {
+      product.sku = candidate;
+      return;
+    }
+  }
+
+  throw new Error('Unable to generate a unique product id');
+};
+
+
 const productSchema = new mongoose.Schema({
   name: {
     type: String,
@@ -63,7 +90,12 @@ const productSchema = new mongoose.Schema({
     required: true
   },
   brand: String,
-  sku: String,
+  sku: {
+    type: String,
+    unique: true,
+    sparse: true,
+    trim: true
+  },
   tags: [String],
   variants: [{
     name: String,
@@ -138,6 +170,14 @@ productSchema.index({ sellerId: 1, isFlashSale: 1 });
 productSchema.index({ categoryRef: 1, subcategory: 1, approvalStatus: 1, isActive: 1 });
 productSchema.index({ subcategory: 1, 'attributes.brand': 1 });
 productSchema.index({ attributes: 1 });
+productSchema.pre('validate', async function setProductId(next) {
+  try {
+    await assignUniqueProductId(this);
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 const Product = mongoose.models.product || mongoose.model('product', productSchema);
 export default Product;
