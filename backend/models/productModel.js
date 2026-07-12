@@ -11,7 +11,7 @@ const generateProductId = () => (
 );
 
 const assignUniqueProductId = async (product) => {
-  if (product.sku) return;
+  if (!product.isNew && product.sku) return;
 
   const maxAttempts = 10;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
