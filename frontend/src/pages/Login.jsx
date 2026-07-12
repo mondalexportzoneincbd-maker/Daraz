@@ -13,7 +13,8 @@ import {
   AiOutlineGift,
   AiOutlineExclamationCircle,
   AiOutlineArrowRight,
-  AiOutlineArrowLeft
+  AiOutlineArrowLeft,
+  AiOutlineClose
 } from 'react-icons/ai';
 import { FcGoogle } from 'react-icons/fc';
 import { FaBirthdayCake, FaFacebook, FaShieldAlt } from 'react-icons/fa';
@@ -400,6 +401,15 @@ const Login = () => {
     }
   };
 
+  const handleCloseModal = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+      return;
+    }
+
+    navigate('/');
+  };
+
   const handleSocialLogin = (provider) => {
     if (loading || refreshingToken) return;
 
@@ -414,7 +424,7 @@ const Login = () => {
 
   return (
     <div
-      className={`relative flex items-center justify-center min-h-screen p-6 transition-colors duration-300 ${themeStyles.bg}`}
+      className={`relative flex items-start justify-center min-h-screen p-4 overflow-y-auto transition-colors duration-300 sm:p-6 md:fixed md:inset-0 md:z-50 md:min-h-0 md:items-center md:bg-black/60 md:backdrop-blur-sm ${themeStyles.bg}`}
       style={theme !== 'dark'
         ? {
           backgroundImage: 'linear-gradient(rgba(248, 250, 252, 0.9), rgba(248, 250, 252, 0.9)), url("/image/loginbg.png")',
@@ -422,6 +432,9 @@ const Login = () => {
           backgroundPosition: 'center'
         }
         : undefined}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-dialog-title"
     >
       {/* Background decorative elements - Dark mode adjusted */}
       <div className="absolute inset-0 overflow-hidden">
@@ -440,8 +453,17 @@ const Login = () => {
         )}
       </div>
 
-      <div className={`relative w-full max-w-3xl transition-all duration-500 ${shake ? 'animate-[shake_0.5s_ease-in-out]' : ''}`}>
-        <div className={`flex overflow-hidden backdrop-blur-sm ${themeStyles.card} ${themeStyles.border}`}>
+      <div className={`relative w-full max-w-3xl my-4 transition-all duration-500 md:my-0 ${shake ? 'animate-[shake_0.5s_ease-in-out]' : ''}`}>
+        <button
+          type="button"
+          onClick={handleCloseModal}
+          className={`absolute right-4 top-4 z-10 hidden rounded-full p-2 transition-colors duration-200 md:inline-flex ${theme === 'dark' ? 'bg-gray-800 text-gray-300 hover:bg-gray-700 hover:text-white' : 'bg-white text-gray-500 shadow hover:bg-gray-100 hover:text-gray-900'}`}
+          aria-label="Close login modal"
+        >
+          <AiOutlineClose size={20} />
+        </button>
+
+        <div className={`flex max-h-none overflow-hidden rounded-2xl shadow-2xl backdrop-blur-sm md:max-h-[90vh] md:overflow-y-auto ${theme === 'dark' ? 'bg-gray-900' : 'bg-white'} ${themeStyles.card} ${themeStyles.border}`}>
           {/* Form Section */}
           <div className="flex-1 p-6 lg:p-8">
             <div className="max-w-md mx-auto">
@@ -455,7 +477,7 @@ const Login = () => {
                     className="object-contain w-auto h-16"
                   />
                 </div>
-                <h2 className={`mb-2 text-2xl font-bold ${themeStyles.text.title}`}>
+                <h2 id="auth-dialog-title" className={`mb-2 text-2xl font-bold ${themeStyles.text.title}`}>
                   {currentState === 'Login' ? 'Welcome Back' : 'Create Account'}
                 </h2>
                 <p className={themeStyles.text.secondary}>
