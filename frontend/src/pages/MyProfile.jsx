@@ -1473,9 +1473,8 @@ const MyProfile = () => {
       const next = {};
       if (!draft.name?.trim()) next.name = "Name is required.";
       if (!getEmailValid(draft.email || "")) next.email = "Enter a valid email.";
-      if (!draft.address?.trim()) next.address = "Address is required.";
-      if (!getPhoneValid(draft.phone || "")) next.phone = "Enter a valid BD phone (01XXXXXXXXX or +8801XXXXXXXXX).";
-      if (!getNidValid(draft.nid || "")) next.nid = "NID must be 10–17 digits.";
+      if (draft.phone?.trim() && !getPhoneValid(draft.phone)) next.phone = "Enter a valid BD phone (01XXXXXXXXX or +8801XXXXXXXXX).";
+      if (draft.nid?.trim() && !getNidValid(draft.nid)) next.nid = "NID must be 10–17 digits.";
       if (draft.dateOfBirth && !getDobValid(draft.dateOfBirth)) next.dateOfBirth = "Enter a valid past date (13+).";
       return next;
     },
@@ -1576,9 +1575,18 @@ const MyProfile = () => {
 
     setSaving(true);
 
+    const profilePayload = {
+      ...editedProfile,
+      name: editedProfile.name.trim(),
+      email: editedProfile.email.trim(),
+      address: editedProfile.address.trim(),
+      phone: editedProfile.phone.trim() ? normalizePhone(editedProfile.phone) : "",
+      nid: editedProfile.nid.trim(),
+    };
+
     try {
       await api(
-        () => axios.put(`${backendUrl}/api/user/update-profile`, editedProfile, authHeaders),
+        () => axios.put(`${backendUrl}/api/user/update-profile`, profilePayload, authHeaders),
         {
           showSuccess: true,
           successMsg: "Profile updated successfully!",
@@ -1592,7 +1600,7 @@ const MyProfile = () => {
     } catch (error) {
       console.error("Save profile error:", error);
     }
-  }, [api, authHeaders, backendUrl, editedProfile, fetchUserProfile, validateAll, toast]);
+  }, [api, authHeaders, backendUrl, editedProfile, fetchUserProfile, validateAll]);
 
   /* -----------------
      REFERRAL FUNCTIONS
