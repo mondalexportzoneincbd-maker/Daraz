@@ -1424,7 +1424,7 @@ const DarazNavbar = () => {
                           Login
                         </Link>
                         <Link
-                          to="/auth/sign-up"
+                          to="/auth/sign-up" 
                           className={`block px-3 lg:px-4 py-1.5 lg:py-2 text-xs lg:text-sm hover:bg-orange-50 hover:text-orange-600 ${theme === 'dark' ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-700'
                             }`}
                           onClick={() => setDropdownOpen(false)}

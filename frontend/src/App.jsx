@@ -169,6 +169,7 @@ const App = () => {
         </Routes>
       </main>
 
+
       <Footer />
       <ChatWidget />
       <FirstVisitPopup />
