@@ -249,6 +249,7 @@ const addProduct = async (req, res) => {
             isLimitedEdition: isLimitedEdition === "true",
             limitedQuantity: Number(limitedQuantity) || 0,
             saleEndTime: saleEndTime ? new Date(saleEndTime) : null,
+            images: imagesUrl,
             image: imagesUrl,
             date: Date.now(),
         };
