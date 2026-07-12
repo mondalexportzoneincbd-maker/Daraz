@@ -36,6 +36,40 @@ const DELIVERY_LOCATION_KEY = "selectedDeliveryLocation";
 
 const getDefaultLocation = () => ({ country: "Bangladesh", city: "" });
 
+const PLACEHOLDER_IMAGE = "https://placehold.co/600x600?text=No+Image";
+const BACKEND_URL = import.meta.env.DEV
+  ? "http://localhost:4000"
+  : "https://daraz-backend-16pn.onrender.com";
+
+const resolveImageUrl = (imagePath) => {
+  if (typeof imagePath !== "string") return "";
+
+  const trimmedPath = imagePath.trim();
+  if (!trimmedPath) return "";
+  if (/^(https?:)?\/\//i.test(trimmedPath) || trimmedPath.startsWith("data:")) return trimmedPath;
+
+  return `${BACKEND_URL}/${trimmedPath.replace(/^\/+/, "")}`;
+};
+
+const normalizeImageList = (product) => {
+  const candidates = [product?.images, product?.image]
+    .flatMap((value) => (Array.isArray(value) ? value : [value]))
+    .map(resolveImageUrl)
+    .filter(Boolean);
+
+  return candidates.length ? candidates : [PLACEHOLDER_IMAGE];
+};
+
+const normalizeProductImages = (product) => {
+  const images = normalizeImageList(product);
+
+  return {
+    ...product,
+    images,
+    image: images,
+  };
+};
+
 const getStoredLocation = () => {
   try {
     const saved = localStorage.getItem(DELIVERY_LOCATION_KEY);
@@ -47,9 +81,7 @@ const getStoredLocation = () => {
 
 const ShopContextProvider = ({ children }) => {
   const navigate = useNavigate();
-  const backendUrl = import.meta.env.DEV
-    ? "http://localhost:4000"
-    : "https://daraz-backend-16pn.onrender.com";
+  const backendUrl = BACKEND_URL;
 
   const [language, setLanguage] = useState(() => localStorage.getItem("language") || "en");
   const [currency, setCurrency] = useState(() => localStorage.getItem("currency") || "৳");
@@ -546,7 +578,7 @@ const ShopContextProvider = ({ children }) => {
       const res = await axios.get(`${backendUrl}/api/product/list`);
       if (res.status === 200 && Array.isArray(res.data.products)) {
         const productsWithStock = res.data.products.map((p) => ({
-          ...p,
+          ...normalizeProductImages(p),
           stock: p.stock ?? 0,
         }));
         setProducts(productsWithStock);
@@ -567,7 +599,7 @@ const ShopContextProvider = ({ children }) => {
   const fetchLocationBasedProducts = async () => {
     const location = [selectedLocation.country, selectedLocation.city].filter(Boolean).join(",");
     const res = await axios.get(`${backendUrl}/api/products`, { params: { location } });
-    return res.data.products || [];
+    return (res.data.products || []).map(normalizeProductImages);
   };
 
   const fetchShippingInfo = async () => {

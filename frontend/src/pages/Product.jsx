@@ -602,9 +602,13 @@ const Product = () => {
 
   // Get full image URL
   const getFullImageUrl = (imgPath) => {
-    if (!imgPath) return null;
-    if (imgPath.startsWith("http")) return imgPath;
-    return `${backendUrl}${imgPath}`;
+    if (!imgPath || typeof imgPath !== "string") return null;
+
+    const trimmedPath = imgPath.trim();
+    if (!trimmedPath) return null;
+    if (/^(https?:)?\/\//i.test(trimmedPath) || trimmedPath.startsWith("data:")) return trimmedPath;
+
+    return `${backendUrl}/${trimmedPath.replace(/^\/+/, "")}`;
   };
 
   // Fetch product data
@@ -615,11 +619,20 @@ const Product = () => {
       });
       if (res.data.success) {
         const product = res.data.product;
-        setProductData(product);
+        const productImages = [product?.images, product?.image]
+          .flatMap((value) => (Array.isArray(value) ? value : [value]))
+          .map(getFullImageUrl)
+          .filter(Boolean);
+        const normalizedProduct = {
+          ...product,
+          images: productImages,
+          image: productImages,
+        };
+        setProductData(normalizedProduct);
         if (product.colors?.length) setSelectedColor(product.colors[0]);
         if (res.data.userRating) setUserRating(res.data.userRating);
-        if (product.images?.length > 0) {
-          setSelectedImage(getFullImageUrl(product.images[0]));
+        if (productImages.length > 0) {
+          setSelectedImage(productImages[0]);
         }
 
         // Check wishlist status
@@ -628,7 +641,7 @@ const Product = () => {
         }
 
         // Add to recently viewed
-        addToRecentlyViewed(product);
+        addToRecentlyViewed(normalizedProduct);
       } else {
         toast.error("Product not found");
       }

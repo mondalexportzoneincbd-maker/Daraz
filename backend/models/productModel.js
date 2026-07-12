@@ -29,6 +29,7 @@ const productSchema = new mongoose.Schema({
   },
   subCategory: String,
   images: [String],
+  image: [String],
   attributes: {
     type: Map,
     of: mongoose.Schema.Types.Mixed,
