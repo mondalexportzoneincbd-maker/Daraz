@@ -55,6 +55,19 @@ const productSchema = new mongoose.Schema({
     index: true
   },
   subCategory: String,
+  itemType: {
+    type: String,
+    enum: ['shirt', 't-shirt', 'pant', 'kids', 'other'],
+    default: 'other'
+  },
+  sizes: {
+    type: [String],
+    default: []
+  },
+  colors: {
+    type: [String],
+    default: []
+  },
   images: [String],
   image: [String],
   attributes: {

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Routes, Route, useNavigate, Navigate } from "react-router-dom";
 import { BACKEND_URL, CURRENCY } from './constants/appConstants';
-import Add from "./pages/Add";
+import AddProduct from "./pages/AddProduct";
 import List from "./pages/List";
 import Orders from "./pages/Orders";
 import Login from "./components/Login";
@@ -88,7 +88,7 @@ const App = () => {
             >
               <Route index element={<Navigate to="add" replace />} />
               <Route path="dashboard" element={<Dashboard token={token} />} />
-              <Route path="add" element={<Add token={token} />} />
+              <Route path="add" element={<AddProduct token={token} />} />
               <Route path="list" element={<List token={token} />} />
               <Route path="orders" element={<Orders token={token} />} />
               <Route path="order-timeline" element={<OrderTimeline />} />
