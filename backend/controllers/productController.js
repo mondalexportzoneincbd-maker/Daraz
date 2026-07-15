@@ -219,16 +219,14 @@ const addProduct = async (req, res) => {
         }
 
         let productSellerId = sellerId;
-        if (!productSellerId && req.userId) {
-            const adminSeller = await sellerModel.findOne({ userId: req.userId, status: 'approved' }).select('_id');
-            productSellerId = adminSeller?._id;
-        }
-        if (!productSellerId) {
-            const fallbackSeller = await sellerModel.findOne({ status: 'approved' }).select('_id');
-            productSellerId = fallbackSeller?._id;
-        }
-        if (!productSellerId) {
-            return res.status(400).json({ success: false, message: 'An approved seller is required before adding products' });
+        if (!isAdminRequest(req)) {
+            if (!productSellerId && req.userId) {
+                const approvedSeller = await sellerModel.findOne({ userId: req.userId, status: 'approved' }).select('_id');
+                productSellerId = approvedSeller?._id;
+            }
+            if (!productSellerId) {
+                return res.status(400).json({ success: false, message: 'An approved seller is required before adding products' });
+            }
         }
 
         // Get images safely␊
