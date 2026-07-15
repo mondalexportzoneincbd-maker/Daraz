@@ -13,6 +13,40 @@ import { validateProductAttributes } from './catalogController.js';
 
 const LOW_STOCK_THRESHOLD = parseInt(process.env.LOW_STOCK_THRESHOLD || '5');
 
+
+const SHIRT_SIZE_OPTIONS = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'];
+const PANT_WAIST_SIZE_OPTIONS = ['26', '28', '32', '34', '36', '38', '40', '42', '44', '46', '48', '50'];
+
+const normalizeProductType = ({ itemType, name, category, subCategory }) => {
+    const explicitType = String(itemType || '').trim().toLowerCase();
+    if (['shirt', 't-shirt', 'pant', 'kids'].includes(explicitType)) return explicitType;
+
+    const searchableText = [name, category, subCategory].filter(Boolean).join(' ').toLowerCase();
+    if (/\b(kid|kids|children|child|baby|toddler)\b/.test(searchableText)) return 'kids';
+    if (/\b(pant|pants|trouser|jeans)\b/.test(searchableText)) return 'pant';
+    if (/\b(t\s?-?shirt|tee|shirt)\b/.test(searchableText)) return searchableText.includes('t-shirt') || searchableText.includes('tee') ? 't-shirt' : 'shirt';
+    return 'other';
+};
+
+const getDefaultSizesForProductType = (productType) => {
+    if (productType === 'shirt' || productType === 't-shirt') return SHIRT_SIZE_OPTIONS;
+    if (productType === 'pant') return PANT_WAIST_SIZE_OPTIONS;
+    if (productType === 'kids') return [];
+    return [];
+};
+
+const parseJsonArrayField = (value, fieldName) => {
+    if (Array.isArray(value)) return value.map((item) => String(item).trim()).filter(Boolean);
+    if (value === undefined || value === null || value === '') return [];
+    try {
+        const parsed = JSON.parse(value);
+        if (!Array.isArray(parsed)) throw new Error(`${fieldName} must be an array`);
+        return parsed.map((item) => String(item).trim()).filter(Boolean);
+    } catch (error) {
+        throw new Error(`Invalid ${fieldName} format`);
+    }
+};
+
 const toPositiveNumber = (value) => {
     const numberValue = Number(value);
     return Number.isFinite(numberValue) ? numberValue : NaN;
@@ -131,22 +165,23 @@ const expireFlashSales = async () => {
 
 const addProduct = async (req, res) => {
     try {
-        const { name, description, price, category, categoryRef, subcategory, subCategory, sizes, colors, bestseller, brand, stock, isLimitedEdition, limitedQuantity, saleEndTime } = req.body;
+        const { name, description, price, category, categoryRef, subcategory, subCategory, sizes, colors, bestseller, brand, stock, isLimitedEdition, limitedQuantity, saleEndTime, itemType, sellerId } = req.body;
 
-        // Parse sizes␊
+
         let parsedSizes;
-        try {
-            parsedSizes = JSON.parse(sizes);
-        } catch (e) {
-            return res.status(400).json({ success: false, message: "Invalid sizes format" });
-        }
+
 
         let parsedColors;
         try {
-            parsedColors = JSON.parse(colors);
-        } catch (e) {
-            return res.status(400).json({ success: false, message: "Invalid colors format" });
+            parsedSizes = parseJsonArrayField(sizes, 'sizes');
+            parsedColors = parseJsonArrayField(colors, 'colors');
+        } catch (error) {
+            return res.status(400).json({ success: false, message: error.message });
         }
+
+        const normalizedItemType = normalizeProductType({ itemType, name, category, subCategory });
+        const defaultSizes = getDefaultSizesForProductType(normalizedItemType);
+        parsedSizes = normalizedItemType === 'kids' ? [] : (defaultSizes.length ? defaultSizes : parsedSizes);
 
         // Validate stock␊
         const stockNumber = Number(stock);
@@ -174,6 +209,19 @@ const addProduct = async (req, res) => {
         } else if (subCategory) {
             const hasSubCategory = matchedCategory.subcategories.some((sub) => sub.name.toLowerCase() === String(subCategory).toLowerCase());
             if (!hasSubCategory) return res.status(400).json({ success: false, message: "Invalid sub category for selected category" });
+        }
+
+        let productSellerId = sellerId;
+        if (!productSellerId && req.userId) {
+            const adminSeller = await sellerModel.findOne({ userId: req.userId, status: 'approved' }).select('_id');
+            productSellerId = adminSeller?._id;
+        }
+        if (!productSellerId) {
+            const fallbackSeller = await sellerModel.findOne({ status: 'approved' }).select('_id');
+            productSellerId = fallbackSeller?._id;
+        }
+        if (!productSellerId) {
+            return res.status(400).json({ success: false, message: 'An approved seller is required before adding products' });
         }
 
         // Get images safely␊
@@ -242,10 +290,12 @@ const addProduct = async (req, res) => {
             brand,
             price: Number(price),
             subCategory,
+            itemType: normalizedItemType,
             bestseller: bestseller === "true",
             sizes: parsedSizes,
             colors: parsedColors,
             stock: stockNumber,
+            sellerId: productSellerId,
             isLimitedEdition: isLimitedEdition === "true",
             limitedQuantity: Number(limitedQuantity) || 0,
             saleEndTime: saleEndTime ? new Date(saleEndTime) : null,
