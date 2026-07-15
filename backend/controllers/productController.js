@@ -181,7 +181,14 @@ const addProduct = async (req, res) => {
 
         const normalizedItemType = normalizeProductType({ itemType, name, category, subCategory });
         const defaultSizes = getDefaultSizesForProductType(normalizedItemType);
-        parsedSizes = normalizedItemType === 'kids' ? [] : (defaultSizes.length ? defaultSizes : parsedSizes);
+        if (normalizedItemType === 'kids') {
+            parsedSizes = [];
+        } else if (defaultSizes.length) {
+            parsedSizes = parsedSizes.filter((size) => defaultSizes.includes(size));
+            if (!parsedSizes.length) {
+                return res.status(400).json({ success: false, message: "Select at least one valid size for this product type" });
+            }
+        }
 
         // Validate stock␊
         const stockNumber = Number(stock);
