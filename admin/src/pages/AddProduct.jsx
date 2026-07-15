@@ -42,6 +42,7 @@ const AddProduct = ({ token }) => {
         [categories, form.category]
     );
     const sizeOptions = getSizeOptions(form.itemType);
+    const [selectedSizes, setSelectedSizes] = useState(sizeOptions);
 
     useEffect(() => {
         const loadCategories = async () => {
@@ -56,7 +57,17 @@ const AddProduct = ({ token }) => {
         loadCategories();
     }, []);
 
+    useEffect(() => {
+        setSelectedSizes(getSizeOptions(form.itemType));
+    }, [form.itemType]);
+
     const updateField = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+
+    const toggleSize = (size) => {
+        setSelectedSizes((prev) =>
+            prev.includes(size) ? prev.filter((item) => item !== size) : [...prev, size]
+        );
+    };
 
     const submitProduct = async (event) => {
         event.preventDefault();
@@ -66,9 +77,15 @@ const AddProduct = ({ token }) => {
             return;
         }
 
+        if (sizeOptions.length > 0 && !selectedSizes.length) {
+            toast.error("Please select at least one available size");
+            return;
+        }
+
+
         const payload = new FormData();
         Object.entries(form).forEach(([key, value]) => payload.append(key, value));
-        payload.append("sizes", JSON.stringify(sizeOptions));
+        payload.append("sizes", JSON.stringify(selectedSizes));
         payload.append("colors", JSON.stringify(form.colors.split(",").map((color) => color.trim()).filter(Boolean)));
         images.slice(0, 4).forEach((image) => payload.append("images", image));
 
@@ -83,8 +100,9 @@ const AddProduct = ({ token }) => {
                 return;
             }
 
-            toast.success(`Product added with ${sizeOptions.length ? sizeOptions.join(", ") : "no required size"}`);
+            toast.success(`Product added with ${selectedSizes.length ? selectedSizes.join(", ") : "no required size"}`);
             setForm({ name: "", description: "", price: "", stock: "", brand: "", category: "", subCategory: "", itemType: "shirt", colors: "", bestseller: false });
+            setSelectedSizes(SHIRT_SIZES);
             setImages([]);
             event.target.reset();
         } catch (error) {
@@ -98,8 +116,7 @@ const AddProduct = ({ token }) => {
         <div className="max-w-5xl p-6 mx-auto">
             <div className="p-6 bg-white border border-gray-200 shadow-sm rounded-2xl">
                 <h1 className="text-2xl font-bold text-gray-900">Add Product</h1>
-                <p className="mt-2 text-sm text-gray-600">Choose the product type and the admin panel will automatically attach the correct size list.</p>
-
+                <p className="mt-2 text-sm text-gray-600">Choose the product type, then select one or more sizes to attach to the product.</p>
                 <form onSubmit={submitProduct} className="mt-6 space-y-6">
                     <div className="grid gap-4 md:grid-cols-2">
                         <input className="px-4 py-3 border rounded-xl" placeholder="Product name" value={form.name} onChange={(event) => updateField("name", event.target.value)} required />
@@ -125,10 +142,27 @@ const AddProduct = ({ token }) => {
                     </div>
 
                     <div className="p-4 border border-blue-100 bg-blue-50 rounded-xl">
-                        <p className="font-semibold text-blue-900">Automatic size setup</p>
-                        <p className="mt-1 text-sm text-blue-700">{productTypes.find((type) => type.value === form.itemType)?.helper}</p>
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <p className="font-semibold text-blue-900">Select available sizes</p>
+                                <p className="mt-1 text-sm text-blue-700">{productTypes.find((type) => type.value === form.itemType)?.helper}</p>
+                            </div>
+                            {sizeOptions.length > 0 && (
+                                <div className="flex gap-2">
+                                    <button type="button" onClick={() => setSelectedSizes(sizeOptions)} className="px-3 py-1 text-xs font-semibold text-blue-700 bg-white border border-blue-200 rounded-full hover:bg-blue-100">Select all</button>
+                                    <button type="button" onClick={() => setSelectedSizes([])} className="px-3 py-1 text-xs font-semibold text-gray-600 bg-white border border-gray-200 rounded-full hover:bg-gray-100">Clear</button>
+                                </div>
+                            )}
+                        </div>
                         {sizeOptions.length > 0 ? (
-                            <div className="flex flex-wrap gap-2 mt-3">{sizeOptions.map((size) => <span key={size} className="px-3 py-1 text-sm font-medium text-blue-800 bg-white rounded-full">{size}</span>)}</div>
+                             <div className="flex flex-wrap gap-2 mt-3">
+                                {sizeOptions.map((size) => (
+                                    <label key={size} className={`flex items-center gap-2 px-3 py-2 text-sm font-medium border rounded-full cursor-pointer ${selectedSizes.includes(size) ? "text-blue-800 bg-white border-blue-400" : "text-gray-600 bg-blue-50 border-blue-100"}`}>
+                                        <input type="checkbox" checked={selectedSizes.includes(size)} onChange={() => toggleSize(size)} className="accent-blue-600" />
+                                        {size}
+                                    </label>
+                                ))}
+                            </div>
                         ) : (
                             <p className="mt-3 text-sm font-medium text-blue-800">No size required.</p>
                         )}
