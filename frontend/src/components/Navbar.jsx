@@ -130,20 +130,8 @@ const SellerStatusBadge = ({ status, isMobile = false }) => {
   );
 };
 
-const SellerComingSoonMessage = ({ theme = "light", compact = false }) => (
-  <div className={`${compact ? "p-3" : "px-3 py-2 lg:px-4 lg:py-3"} text-center`}>
-    <FaRegHandshake className="mx-auto mb-2 text-2xl text-orange-500 lg:text-3xl" />
-    <p className={`text-xs lg:text-sm font-semibold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
-      Want to become partner with Mondal Export Zone?
-    </p>
-    <p className={`mt-1 text-[10px] lg:text-xs ${theme === 'dark' ? 'text-orange-200' : 'text-orange-600'}`}>
-      Coming soon
-    </p>
-  </div>
-);
-
 // Mobile Menu Component - Enhanced with responsive design
-const MobileMenu = ({ isOpen, onClose, categories, user, sellerStatus, sellerDeletedBySelf, sellerStatusLoaded, theme, logout }) => {
+const MobileMenu = ({ isOpen, onClose, categories, user, sellerStatus, sellerDeletedBySelf, sellerStatusLoaded, onBecomeSeller, theme, logout }) => {
   const hasSellerAccessStatus = sellerStatus === 'approved' || sellerStatus === 'active';
   const [expandedCategory, setExpandedCategory] = useState(null);
 
@@ -326,8 +314,27 @@ const MobileMenu = ({ isOpen, onClose, categories, user, sellerStatus, sellerDel
                   </p>
                 </div>
               ) : (
-                <div className={`rounded-xl border ${theme === 'dark' ? 'border-orange-900/40 bg-orange-900/20' : 'border-orange-100 bg-orange-50'}`}>
-                  <SellerComingSoonMessage theme={theme} compact />
+                <div className="p-3 text-white rounded-xl bg-gradient-to-r from-orange-500 to-orange-600">
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className="p-2 rounded-lg bg-white/20">
+                      <FaStore size={18} />
+                    </div>
+                    <div>
+                      <span className="text-sm font-bold">Sell on Oikkora</span>
+                    </div>
+                  </div>
+                  <p className="mb-3 text-xs text-white/90">
+                    Reach millions of customers and grow your business
+                  </p>
+                  <button
+                    onClick={() => {
+                      onClose();
+                      onBecomeSeller();
+                    }}
+                    className="w-full py-2.5 text-xs font-semibold text-orange-600 bg-white rounded-lg hover:bg-gray-100 transition-colors"
+                  >
+                    Apply to Become a Seller
+                  </button>
                 </div>
               )}
             </div>
@@ -678,7 +685,9 @@ const DarazNavbar = () => {
     sellerStatus,
     sellerInfo,
     sellerDeletedBySelf,
-    sellerStatusLoaded
+    sellerStatusLoaded,
+    openSellerModal,
+    showSellerModal
   } = useContext(SellerContext);
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -814,9 +823,24 @@ const DarazNavbar = () => {
   };
 
   const handleBecomeSeller = () => {
-    setDropdownOpen(false);
-    setMobileMenuOpen(false);
-    setSellerDropdownOpen(true);
+    // Check if user exists and has an ID
+    if (!user || !user._id) {
+      navigate('/auth/sign-in?redirect=seller');
+      return;
+    }
+
+    // User exists, try to open modal
+    if (openSellerModal) {
+      openSellerModal();
+      // Close any open dropdowns
+      setDropdownOpen(false);
+      setSellerDropdownOpen(false);
+      setMobileMenuOpen(false);
+    } else {
+      console.error('🔴 openSellerModal is not available');
+      // Fallback - alert for debugging
+      alert('Seller modal function not available. Check console for details.');
+    }
   };
 
   // Theme classes
@@ -1164,13 +1188,31 @@ const DarazNavbar = () => {
                         </p>
                       </div>
                     ) : (
-                      <SellerComingSoonMessage theme={theme} />
+                      <>
+                        <div className="px-3 lg:px-4 py-1.5 lg:py-2">
+                          <p className={`text-xs lg:text-sm font-medium ${theme === 'dark' ? 'text-white' : 'text-gray-900'
+                            }`}>
+                            Start selling today!
+                          </p>
+                          <p className={`text-[10px] lg:text-xs ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'
+                            }`}>
+                            Join millions of sellers
+                          </p>
+                        </div>
+                        <button
+                          onClick={handleBecomeSeller}
+                          className="flex items-center w-full gap-2 px-3 py-2 text-xs font-semibold text-white bg-orange-500 lg:gap-3 lg:px-4 lg:py-3 lg:text-sm hover:bg-orange-600"
+                        >
+                          <FaStore size={14} className="lg:size-4" />
+                          Apply to Become a Seller
+                        </button>
+                      </>
                     )}
                   </div>
                 )}
               </div>
 
-              
+
               <Link
                 to="/my-account/wishlist"
                 className={`relative p-1.5 sm:p-2 rounded-lg ${currentTheme.hover}`}
@@ -1420,6 +1462,7 @@ const DarazNavbar = () => {
         sellerStatus={sellerStatus}
         sellerDeletedBySelf={sellerDeletedBySelf}
         sellerStatusLoaded={sellerStatusLoaded}
+        onBecomeSeller={handleBecomeSeller}
         theme={theme}
         logout={logout}
       />

@@ -66,6 +66,12 @@ const Orders = ({ token }) => {
   const [showFilters, setShowFilters] = useState(false);
   const navigate = useNavigate();
 
+  const getDisplayOrderId = (order) => order?.orderId || order?._id || '';
+  const getShortOrderId = (order) => {
+    const displayOrderId = getDisplayOrderId(order);
+    return displayOrderId.startsWith('MEZ-') ? displayOrderId : displayOrderId.slice(-8);
+  };
+
   const fetchAllOrders = async () => {
     if (!token) return;
     setLoading(true);
@@ -149,7 +155,7 @@ const Orders = ({ token }) => {
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Receipt - Order #${order._id.substring(0, 8)}</title>
+        <title>Receipt - Order #${getDisplayOrderId(order)}</title>
         <style>
           @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
           * { margin: 0; padding: 0; box-sizing: border-box; }
