@@ -972,7 +972,7 @@ const PersonalCouponsSection = memo(({ user, toast }) => {
           onClick={fetchPersonalCoupons}
           className="px-4 py-2 mt-4 text-sm text-orange-600 bg-orange-100 rounded-lg hover:bg-orange-200"
         >
-          Retry Fetch
+          Refresh
         </button>
       </div>
     );

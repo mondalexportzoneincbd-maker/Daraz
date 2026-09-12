@@ -1379,6 +1379,7 @@ router.get('/admin/applications/:id', adminAuth, async (req, res) => {
 router.put('/admin/review/:id', adminAuth, async (req, res) => {
   try {
     const { status, rejectionReason } = req.body;
+    const trimmedRejectionReason = String(rejectionReason || '').trim();
     console.log(`📝 Reviewing application ${req.params.id} with status: ${status}`);
 
     if (!['approved', 'rejected'].includes(status)) {
@@ -1400,8 +1401,10 @@ router.put('/admin/review/:id', adminAuth, async (req, res) => {
     seller.reviewedBy = req.user?._id || 'admin'; // From adminAuth middleware
     seller.reviewedAt = new Date();
 
-    if (status === 'rejected' && rejectionReason) {
-      seller.rejectionReason = rejectionReason;
+    if (status === 'rejected') {
+      seller.rejectionReason = trimmedRejectionReason;
+    } else {
+      seller.rejectionReason = '';
     }
 
     await seller.save();
@@ -1410,7 +1413,7 @@ router.put('/admin/review/:id', adminAuth, async (req, res) => {
     if (seller.phone) {
       const statusMessage = status === 'approved'
         ? `Congratulations! Your seller account for ${seller.businessName} has been approved.`
-        : `Your seller application for ${seller.businessName} was rejected.${rejectionReason ? ` Reason: ${rejectionReason}` : ''}`;
+         : `Your seller application for ${seller.businessName} was rejected.${trimmedRejectionReason ? ` Reason: ${trimmedRejectionReason}` : ''}`;
 
       sendTwilioSms({
         to: seller.phone,
