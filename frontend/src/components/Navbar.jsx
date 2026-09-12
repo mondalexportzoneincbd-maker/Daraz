@@ -131,8 +131,9 @@ const SellerStatusBadge = ({ status, isMobile = false }) => {
 };
 
 // Mobile Menu Component - Enhanced with responsive design
-const MobileMenu = ({ isOpen, onClose, categories, user, sellerStatus, sellerDeletedBySelf, sellerStatusLoaded, onBecomeSeller, theme, logout }) => {
+const MobileMenu = ({ isOpen, onClose, categories, user, sellerStatus, sellerInfo, sellerDeletedBySelf, sellerStatusLoaded, onBecomeSeller, theme, logout }) => {
   const hasSellerAccessStatus = sellerStatus === 'approved' || sellerStatus === 'active';
+  const rejectionReason = sellerInfo?.rejectionReason?.trim();
   const [expandedCategory, setExpandedCategory] = useState(null);
 
   if (!isOpen) return null;
@@ -285,6 +286,22 @@ const MobileMenu = ({ isOpen, onClose, categories, user, sellerStatus, sellerDel
                   <p className={`text-xs ${theme === 'dark' ? 'text-yellow-300' : 'text-yellow-600'}`}>
                     Your documents are being reviewed. We'll notify you within 1-2 business days.
                   </p>
+                </div>
+                ) : sellerStatus === 'rejected' ? (
+                <div className={`p-3 rounded-xl ${theme === 'dark' ? 'bg-red-900/20' : 'bg-red-50'}`}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className={`p-2 rounded-lg ${theme === 'dark' ? 'bg-red-900/30' : 'bg-red-100'}`}>
+                      <BsXCircle className={`text-lg ${theme === 'dark' ? 'text-red-300' : 'text-red-600'}`} />
+                    </div>
+                    <span className={`text-sm font-semibold ${theme === 'dark' ? 'text-red-300' : 'text-red-700'}`}>
+                      Sorry, you have been rejected : If there any mistake, please contact administration.
+                    </span>
+                  </div>
+                  {rejectionReason && (
+                    <p className={`text-xs ${theme === 'dark' ? 'text-red-200' : 'text-red-600'}`}>
+                      <span className="font-semibold">Reason:</span> {rejectionReason}
+                    </p>
+                  )}
                 </div>
               ) : sellerStatus === 'removed' ? (
                 <div className={`p-3 rounded-xl ${theme === 'dark' ? 'bg-gray-800' : 'bg-gray-100'}`}>
@@ -700,6 +717,7 @@ const DarazNavbar = () => {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
+  const sellerRejectionReason = sellerInfo?.rejectionReason?.trim();
 
   const dropdownRef = useRef(null);
   const categoryRef = useRef(null);
@@ -910,6 +928,15 @@ const DarazNavbar = () => {
                 <BsClockHistory size={12} />
                 <span className="hidden sm:inline">Verification Pending</span>
                 <span className="sm:hidden">Pending</span>
+              </div>
+              ) : sellerStatus === 'rejected' ? (
+              <div
+                title={sellerRejectionReason ? `Reason: ${sellerRejectionReason}` : 'Seller application rejected'}
+                className="flex items-center gap-1 px-2 md:px-3 py-0.5 md:py-1 text-xs text-red-700 bg-red-100 rounded-full"
+              >
+                <BsXCircle size={12} />
+                <span className="hidden sm:inline">Seller Application Rejected</span>
+                <span className="sm:hidden">Rejected</span>
               </div>
             ) : sellerStatus === 'removed' ? (
               <div className="flex items-center gap-1 px-2 md:px-3 py-0.5 md:py-1 text-xs text-gray-700 bg-gray-200 rounded-full">
@@ -1157,6 +1184,18 @@ const DarazNavbar = () => {
                           </p>
                         </div>
                       </>
+                      ) : sellerStatus === 'rejected' ? (
+                      <div className="px-3 py-2 text-center lg:px-4 lg:py-3">
+                        <BsXCircle className="mx-auto mb-2 text-2xl text-red-500 lg:text-3xl" />
+                        <p className={`text-xs lg:text-sm font-medium ${theme === 'dark' ? 'text-red-300' : 'text-red-700'}`}>
+                          Sorry, you have been rejected : If there any mistake, please contact administration.
+                        </p>
+                        {sellerRejectionReason && (
+                          <p className={`mt-1 text-[10px] lg:text-xs ${theme === 'dark' ? 'text-red-200' : 'text-red-600'}`}>
+                            <span className="font-semibold">Reason:</span> {sellerRejectionReason}
+                          </p>
+                        )}
+                      </div>
                     ) : sellerStatus === 'removed' ? (
                       <div className="px-3 py-2 text-center lg:px-4 lg:py-3">
                         <BsXCircle className="mx-auto mb-2 text-2xl text-gray-500 lg:text-3xl" />
@@ -1461,6 +1500,7 @@ const DarazNavbar = () => {
         user={user}
         sellerStatus={sellerStatus}
         sellerDeletedBySelf={sellerDeletedBySelf}
+        sellerInfo={sellerInfo}
         sellerStatusLoaded={sellerStatusLoaded}
         onBecomeSeller={handleBecomeSeller}
         theme={theme}
