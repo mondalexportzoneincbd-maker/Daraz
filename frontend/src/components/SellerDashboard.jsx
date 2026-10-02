@@ -1,5 +1,5 @@
 // components/SellerDashboard.jsx
-import React, { useState, useContext, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useContext, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
@@ -23,7 +23,8 @@ import {
   IoRefreshOutline,
   IoCheckmarkCircle,
   IoWarningOutline,
-  IoRocket
+  IoRocket,
+  IoLockClosedOutline
 } from 'react-icons/io5';
 import {
   BsTruck,
@@ -40,6 +41,18 @@ import {
 } from 'lucide-react';
 import { FaBoxes, FaShoppingBag, FaStar } from 'react-icons/fa';
 
+// Shared easing so motion feels consistent across the dashboard
+const EASE = [0.22, 1, 0.36, 1];
+
+// Payment method metadata — real brand colors so each option reads at a glance
+// instead of hiding behind a plain <select>.
+const WITHDRAWAL_METHODS = [
+  { id: 'bkash', label: 'bKash', hint: '01XXXXXXXXX', color: '#E2136E', bg: '#FDE8F0' },
+  { id: 'nagad', label: 'Nagad', hint: '01XXXXXXXXX', color: '#F6921E', bg: '#FEF0DE' },
+  { id: 'roket', label: 'Rocket', hint: '01XXXXXXXXX-X', color: '#8C3494', bg: '#F3E6F5' },
+  { id: 'bank', label: 'Bank', hint: 'Account number', color: '#1B4B91', bg: '#E7EEF9' },
+];
+
 // Mobile Bottom Navigation for Dashboard
 const MobileDashboardNav = ({ activeTab, setActiveTab }) => {
   const tabs = [
@@ -49,19 +62,25 @@ const MobileDashboardNav = ({ activeTab, setActiveTab }) => {
   ];
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 md:hidden">
+    <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-gray-200 shadow-[0_-4px_16px_rgba(0,0,0,0.04)] md:hidden">
       <div className="flex items-center justify-around">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex flex-col items-center rounded-t-lg px-3 py-2 transition-colors ${activeTab === tab.id
-              ? 'border-t-2 border-orange-500 text-orange-500'
-              : 'text-gray-600'
-              }`}
+            className="relative flex flex-col items-center px-3 py-2 transition-colors"
           >
-            <tab.icon size={22} />
-            <span className="mt-1 text-[10px]">{tab.label}</span>
+            {activeTab === tab.id && (
+              <motion.span
+                layoutId="mobile-nav-indicator"
+                className="absolute top-0 h-0.5 w-8 rounded-full bg-orange-500"
+                transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+              />
+            )}
+            <tab.icon size={22} className={activeTab === tab.id ? 'text-orange-500' : 'text-gray-500'} />
+            <span className={`mt-1 text-[10px] ${activeTab === tab.id ? 'font-medium text-orange-500' : 'text-gray-500'}`}>
+              {tab.label}
+            </span>
           </button>
         ))}
       </div>
@@ -72,7 +91,14 @@ const MobileDashboardNav = ({ activeTab, setActiveTab }) => {
 // Mobile Product Card Component
 const MobileProductCard = ({ product, onEdit, onDelete, formatCurrency }) => {
   return (
-    <div className="p-4 mb-3 bg-white border border-gray-200 rounded-lg">
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, height: 0 }}
+      transition={{ duration: 0.25, ease: EASE }}
+      className="p-4 mb-3 bg-white border border-gray-100 shadow-sm rounded-2xl"
+    >
       <div className="flex gap-3">
         <div className="flex-shrink-0">
           {(product.image?.length || product.images?.length) ? (
@@ -125,22 +151,24 @@ const MobileProductCard = ({ product, onEdit, onDelete, formatCurrency }) => {
       </div>
 
       <div className="flex gap-2 pt-3 mt-3 border-t border-gray-200">
-        <button
+        <motion.button
+          whileTap={{ scale: 0.97 }}
           onClick={() => onEdit(product)}
           className="flex items-center justify-center flex-1 gap-1 py-2 text-sm text-blue-600 rounded-lg bg-blue-50 hover:bg-blue-100"
         >
           <IoCreate size={16} />
           Edit
-        </button>
-        <button
+        </motion.button>
+        <motion.button
+          whileTap={{ scale: 0.97 }}
           onClick={() => onDelete(product._id)}
           className="flex items-center justify-center flex-1 gap-1 py-2 text-sm text-red-600 rounded-lg bg-red-50 hover:bg-red-100"
         >
           <IoTrash size={16} />
           Delete
-        </button>
+        </motion.button>
       </div>
-    </div>
+    </motion.div>
   );
 };
 
@@ -150,7 +178,14 @@ const MobileOrderCard = ({ order, onStatusChange, formatCurrency, getStatusColor
   const statusOptions = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
 
   return (
-    <div className="p-4 mb-3 bg-white border border-gray-200 rounded-lg">
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, height: 0 }}
+      transition={{ duration: 0.25, ease: EASE }}
+      className="p-4 mb-3 bg-white border border-gray-100 shadow-sm rounded-2xl"
+    >
       <div className="flex items-center justify-between mb-3">
         <div>
           <span className="font-mono text-xs text-gray-500">
@@ -166,26 +201,36 @@ const MobileOrderCard = ({ order, onStatusChange, formatCurrency, getStatusColor
             className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium ${getStatusColor(order.status)}`}
           >
             {order.status || 'pending'}
-            <IoChevronDown size={12} />
+            <motion.span animate={{ rotate: showStatusMenu ? 180 : 0 }} transition={{ duration: 0.2 }}>
+              <IoChevronDown size={12} />
+            </motion.span>
           </button>
 
-          {showStatusMenu && (
-            <div className="absolute right-0 z-10 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg w-36">
-              {statusOptions.map((status) => (
-                <button
-                  key={status}
-                  onClick={() => {
-                    onStatusChange(order._id, status);
-                    setShowStatusMenu(false);
-                  }}
-                  className={`block w-full px-4 py-2 text-left text-xs hover:bg-orange-50 ${order.status === status ? 'font-medium text-orange-600' : 'text-gray-700'
-                    }`}
-                >
-                  {status}
-                </button>
-              ))}
-            </div>
-          )}
+          <AnimatePresence>
+            {showStatusMenu && (
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                transition={{ duration: 0.15 }}
+                className="absolute right-0 z-10 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg w-36"
+              >
+                {statusOptions.map((status) => (
+                  <button
+                    key={status}
+                    onClick={() => {
+                      onStatusChange(order._id, status);
+                      setShowStatusMenu(false);
+                    }}
+                    className={`block w-full px-4 py-2 text-left text-xs hover:bg-orange-50 ${order.status === status ? 'font-medium text-orange-600' : 'text-gray-700'
+                      }`}
+                  >
+                    {status}
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
@@ -236,22 +281,24 @@ const MobileOrderCard = ({ order, onStatusChange, formatCurrency, getStatusColor
       </div>
 
       <div className="flex gap-2 mt-3">
-        <button
+        <motion.button
+          whileTap={{ scale: 0.97 }}
           onClick={() => onStatusChange(order._id, 'shipped')}
           className="flex items-center justify-center flex-1 gap-1 py-2 text-sm text-blue-600 rounded-lg bg-blue-50 hover:bg-blue-100"
         >
           <BsTruck size={14} />
           Ship
-        </button>
-        <button
+        </motion.button>
+        <motion.button
+          whileTap={{ scale: 0.97 }}
           onClick={() => onStatusChange(order._id, 'delivered')}
           className="flex items-center justify-center flex-1 gap-1 py-2 text-sm text-green-600 rounded-lg bg-green-50 hover:bg-green-100"
         >
           <BsCheckCircle size={14} />
           Deliver
-        </button>
+        </motion.button>
       </div>
-    </div>
+    </motion.div>
   );
 };
 
@@ -581,35 +628,45 @@ const ProductModal = ({ isOpen, editingProduct, productForm, setProductForm, ima
               </div>
               {imagePreviews.length > 0 && (
                 <div className="grid grid-cols-3 gap-2 mt-4 md:grid-cols-4">
-                  {imagePreviews.map((preview, index) => (
-                    <div key={index} className="relative">
-                      <img
-                        src={preview}
-                        alt={`Preview ${index + 1}`}
-                        className="object-cover w-full h-20 rounded-lg md:h-24"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const newPreviews = [...imagePreviews];
-                          newPreviews.splice(index, 1);
-                          setImagePreviews(newPreviews);
-                          const newFiles = [...(productForm.images || [])];
-                          newFiles.splice(index, 1);
-                          setProductForm({ ...productForm, images: newFiles });
-                        }}
-                        className="absolute p-1 text-white bg-red-500 rounded-full right-1 top-1 hover:bg-red-600"
+                  <AnimatePresence>
+                    {imagePreviews.map((preview, index) => (
+                      <motion.div
+                        key={preview}
+                        layout
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.9 }}
+                        className="relative"
                       >
-                        <IoClose size={14} />
-                      </button>
-                    </div>
-                  ))}
+                        <img
+                          src={preview}
+                          alt={`Preview ${index + 1}`}
+                          className="object-cover w-full h-20 rounded-lg md:h-24"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newPreviews = [...imagePreviews];
+                            newPreviews.splice(index, 1);
+                            setImagePreviews(newPreviews);
+                            const newFiles = [...(productForm.images || [])];
+                            newFiles.splice(index, 1);
+                            setProductForm({ ...productForm, images: newFiles });
+                          }}
+                          className="absolute p-1 text-white bg-red-500 rounded-full right-1 top-1 hover:bg-red-600"
+                        >
+                          <IoClose size={14} />
+                        </button>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
                 </div>
               )}
             </div>
 
             <div className="flex gap-3 pt-4">
-              <button
+              <motion.button
+                whileTap={{ scale: 0.98 }}
                 type="submit"
                 disabled={submitting}
                 className="flex-1 py-3 text-sm text-white bg-orange-500 rounded-lg hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-base"
@@ -622,7 +679,7 @@ const ProductModal = ({ isOpen, editingProduct, productForm, setProductForm, ima
                 ) : (
                   editingProduct ? 'Update Product' : 'Add Product'
                 )}
-              </button>
+              </motion.button>
               <button
                 type="button"
                 onClick={onClose}
@@ -668,12 +725,13 @@ const DeleteConfirmModal = ({ isOpen, productName, onConfirm, onCancel }) => {
               Are you sure you want to delete "{productName}"? This action cannot be undone.
             </p>
             <div className="flex gap-3 mt-6">
-              <button
+              <motion.button
+                whileTap={{ scale: 0.97 }}
                 onClick={onConfirm}
                 className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700"
               >
                 Delete
-              </button>
+              </motion.button>
               <button
                 onClick={onCancel}
                 className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"
@@ -685,6 +743,334 @@ const DeleteConfirmModal = ({ isOpen, productName, onConfirm, onCancel }) => {
         </motion.div>
       </motion.div>
     </AnimatePresence>
+  );
+};
+
+// Six-box OTP input — easier to scan and fill correctly than one plain text field.
+const OtpInput = ({ value, onChange, accentColor }) => {
+  const digits = (value || '').padEnd(6, ' ').split('').slice(0, 6);
+  const refs = useRef([]);
+
+  useEffect(() => {
+    refs.current[0]?.focus();
+  }, []);
+
+  const setDigit = (i, char) => {
+    const next = (value || '').split('');
+    next[i] = char;
+    const joined = next.join('').slice(0, 6).replace(/\s/g, '');
+    onChange(joined);
+    if (char && i < 5) refs.current[i + 1]?.focus();
+  };
+
+  const handleKeyDown = (i, e) => {
+    if (e.key === 'Backspace' && !digits[i].trim() && i > 0) {
+      refs.current[i - 1]?.focus();
+    }
+  };
+
+  return (
+    <div className="flex justify-between gap-2">
+      {digits.map((d, i) => (
+        <input
+          key={i}
+          ref={(el) => (refs.current[i] = el)}
+          value={d.trim()}
+          onChange={(e) => setDigit(i, e.target.value.replace(/\D/g, '').slice(-1))}
+          onKeyDown={(e) => handleKeyDown(i, e)}
+          inputMode="numeric"
+          maxLength={1}
+          className="w-full h-12 font-mono text-xl font-semibold text-center text-gray-900 border border-gray-300 rounded-none focus:outline-none focus:ring-2"
+          style={{ boxShadow: d.trim() ? `0 0 0 1.5px ${accentColor}` : undefined }}
+        />
+      ))}
+    </div>
+  );
+};
+
+// Withdraw Card — friendlier balance withdrawal flow with a transparent fee
+// breakdown, tappable payment-method tiles, and an OTP-style 2FA step.
+const WithdrawCard = ({
+  earnings,
+  formatCurrency,
+  withdrawing,
+  onWithdraw,
+  withdrawalMethod,
+  setWithdrawalMethod,
+  withdrawalAccount,
+  setWithdrawalAccount,
+  requires2FA,
+  verificationCode,
+  setVerificationCode,
+  onVerifyWithdrawal,
+  verifyingWithdrawal,
+  onCancelVerification
+}) => {
+  const [touched, setTouched] = useState(false);
+  const [shake, setShake] = useState(false);
+  const [verified, setVerified] = useState(false);
+
+  const active = WITHDRAWAL_METHODS.find((m) => m.id === withdrawalMethod) || WITHDRAWAL_METHODS[0];
+  const available = Number(earnings?.available || 0);
+  const commission = available * 0.1;
+  const net = Math.max(available - commission, 0);
+  const accountValid = (withdrawalAccount || '').trim().length >= 6;
+
+  // Reset the success state whenever a fresh 2FA challenge starts.
+  useEffect(() => {
+    if (requires2FA) setVerified(false);
+  }, [requires2FA]);
+
+  const handleSubmit = () => {
+    if (available <= 0 || !accountValid) {
+      setTouched(true);
+      setShake(true);
+      setTimeout(() => setShake(false), 420);
+      return;
+    }
+    onWithdraw();
+  };
+
+  const handleVerify = async () => {
+    await onVerifyWithdrawal();
+    setVerified(true);
+  };
+
+  return (
+    <motion.div
+      className="relative overflow-hidden bg-white border border-[#2B2B28]/15"
+      animate={shake ? { x: [0, -8, 8, -6, 6, -3, 3, 0] } : { x: 0 }}
+      transition={{ duration: 0.42 }}
+    >
+      <div
+        className="w-full h-1"
+        style={{ background: `linear-gradient(90deg, ${active.color}, ${active.color}99)` }}
+      />
+
+      <div className="p-6 space-y-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h3 className="text-xl font-semibold text-[#2B2B28]">Withdraw earnings</h3>
+            <p className="mt-1 text-sm text-gray-500">
+              Send your full available balance to bKash, Nagad, Rocket, or your bank.
+            </p>
+          </div>
+          <div className="border border-[#2B2B28]/15 px-4 py-2 text-left sm:text-right">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-gray-400">Available balance</p>
+            <p className="font-mono text-lg font-semibold text-[#2B2B28]">{formatCurrency(available)}</p>
+          </div>
+        </div>
+
+        <AnimatePresence mode="wait" initial={false}>
+          {requires2FA ? (
+            <motion.div
+              key="verify"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.25, ease: 'easeInOut' }}
+              className="overflow-hidden"
+            >
+              {/* Inline verification step — replaces the old modal, same 2FA flow */}
+              <div className="relative border border-[#2B2B28]/20 bg-[#C6A15B]/[0.06] p-5">
+                {verified ? (
+                  <motion.div
+                    className="flex flex-col items-center py-4 text-center"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                  >
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: 'spring', stiffness: 400, damping: 15 }}
+                    >
+                      <IoCheckmarkCircle className="w-12 h-12" style={{ color: '#1E4A3D' }} />
+                    </motion.div>
+                    <h3 className="mt-3 text-base font-semibold text-[#2B2B28]">Withdrawal requested</h3>
+                    <p className="mt-1 text-sm text-gray-500">
+                      {formatCurrency(net)} is on its way to your {active.label} account.
+                    </p>
+                  </motion.div>
+                ) : (
+                  <>
+                    <div className="flex items-start justify-between mb-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center justify-center w-9 h-9" style={{ background: active.bg }}>
+                          <IoLockClosedOutline className="w-4 h-4" style={{ color: active.color }} />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-semibold text-[#2B2B28]">Confirm it's you</h3>
+                          <p className="text-xs text-gray-500">Code sent to your email</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={onCancelVerification}
+                        className="p-1 text-gray-400 hover:bg-[#2B2B28]/5 hover:text-gray-600"
+                      >
+                        <IoClose size={18} />
+                      </button>
+                    </div>
+
+                    <OtpInput
+                      value={verificationCode}
+                      onChange={setVerificationCode}
+                      accentColor={active.color}
+                    />
+
+                    <div className="flex gap-3 mt-4">
+                      <motion.button
+                        whileTap={{ scale: 0.98 }}
+                        onClick={handleVerify}
+                        disabled={verifyingWithdrawal || (verificationCode || '').length !== 6}
+                        className="flex-1 px-4 py-2.5 text-sm font-semibold text-white transition-opacity disabled:opacity-50"
+                        style={{ background: active.color }}
+                      >
+                        {verifyingWithdrawal ? 'Verifying…' : 'Verify & withdraw'}
+                      </motion.button>
+                      <button
+                        onClick={onCancelVerification}
+                        disabled={verifyingWithdrawal}
+                        className="border border-[#2B2B28]/20 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="form"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.25, ease: 'easeInOut' }}
+              className="space-y-6 overflow-hidden"
+            >
+              {/* Payment method — squarish tiles, each carrying its own brand color */}
+              <div>
+                <label className="block mb-2 font-mono text-[11px] uppercase tracking-wider text-gray-500">Send to</label>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {WITHDRAWAL_METHODS.map((m) => {
+                    const isActive = withdrawalMethod === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setWithdrawalMethod(m.id)}
+                        className="relative flex flex-col items-center justify-center gap-2 px-2 py-3 text-center transition-colors border"
+                        style={{
+                          borderColor: isActive ? m.color : '#E5E7EB',
+                          color: isActive ? m.color : '#374151',
+                          background: isActive ? m.bg : '#FFFFFF',
+                        }}
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="withdraw-method-ring"
+                            className="absolute inset-0"
+                            style={{ boxShadow: `0 0 0 1.5px ${m.color}` }}
+                            transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                          />
+                        )}
+                        <span
+                          className="relative flex items-center justify-center text-xs font-bold text-white w-7 h-7"
+                          style={{ background: m.color }}
+                        >
+                          {m.label.charAt(0)}
+                        </span>
+                        <span className="relative text-sm font-medium">{m.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Account details */}
+              <div>
+                <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-gray-500">
+                  {active.label} number
+                </label>
+                <input
+                  type="text"
+                  value={withdrawalAccount}
+                  onChange={(e) => {
+                    setWithdrawalAccount(e.target.value);
+                    if (touched) setTouched(false);
+                  }}
+                  placeholder={active.hint}
+                  className="w-full border bg-white px-4 py-2.5 font-mono text-sm text-gray-900 placeholder:font-sans placeholder:text-gray-400 transition-colors focus:outline-none focus:ring-2"
+                  style={{ borderColor: touched && !accountValid ? '#EF4444' : '#E5E7EB' }}
+                  onFocus={(e) => (e.target.style.borderColor = active.color)}
+                  onBlur={(e) => {
+                    e.target.style.borderColor = touched && !accountValid ? '#EF4444' : '#E5E7EB';
+                  }}
+                />
+                <AnimatePresence>
+                  {touched && !accountValid && (
+                    <motion.p
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="mt-1.5 text-xs text-red-500"
+                    >
+                      Enter a valid {active.label} number to continue.
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Fee breakdown — a swing-tag style receipt, punch holes and all */}
+              <div className="relative px-4 pt-5 pb-4 text-sm border border-gray-300 border-dashed">
+                <span className="absolute -top-1.5 left-4 h-3 w-3 -translate-y-1/2 rounded-full border border-dashed border-gray-300 bg-white" />
+                <div className="flex items-center justify-between text-gray-500">
+                  <span>Available balance</span>
+                  <span className="font-mono">{formatCurrency(available)}</span>
+                </div>
+                <div className="mt-1.5 flex items-center justify-between text-gray-500">
+                  <span>Service commission (10%)</span>
+                  <span className="font-mono">&minus;{formatCurrency(commission)}</span>
+                </div>
+                <div className="my-2 border-t border-gray-200 border-dashed" />
+                <div className="flex items-center justify-between font-semibold text-[#2B2B28]">
+                  <span>You'll receive</span>
+                  <span className="font-mono">{formatCurrency(net)}</span>
+                </div>
+              </div>
+
+              {available <= 0 ? (
+                <div className="flex items-center gap-2 p-3 text-sm text-gray-500 border border-[#2B2B28]/10 bg-gray-50">
+                  <IoWarningOutline className="w-4 h-4 shrink-0" />
+                  Nothing to withdraw yet — earnings will show up here once available.
+                </div>
+              ) : (
+                <motion.button
+                  onClick={handleSubmit}
+                  disabled={withdrawing}
+                  whileTap={{ scale: 0.98 }}
+                  className="w-full px-4 py-3 font-semibold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-60"
+                  style={{ background: active.color }}
+                >
+                  {withdrawing ? (
+                    <span className="flex items-center justify-center gap-2">
+                      <motion.span
+                        className="w-4 h-4 border-2 border-white rounded-full border-t-transparent"
+                        animate={{ rotate: 360 }}
+                        transition={{ repeat: Infinity, duration: 0.7, ease: 'linear' }}
+                      />
+                      Processing…
+                    </span>
+                  ) : (
+                    `Withdraw ${formatCurrency(net)}`
+                  )}
+                </motion.button>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </motion.div>
   );
 };
 
@@ -900,162 +1286,22 @@ const Analytics = ({
       </div>
 
       {/* Withdraw Section */}
-      <div className="relative overflow-hidden transition-all duration-200 bg-white border border-gray-100 shadow-sm rounded-2xl hover:shadow-md">
-        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-orange-500 to-orange-600"></div>
-
-        <div className="p-6">
-          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <svg className="w-5 h-5 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <h3 className="text-xl font-semibold text-gray-900">Full Balance Withdraw</h3>
-              </div>
-              <p className="text-sm text-gray-500">
-                Withdraw your complete available earnings via bKash, Nagad, Roket, or Bank.
-                <span className="ml-1 inline-flex items-center rounded-full bg-orange-50 px-2 py-0.5 text-xs font-medium text-orange-700">
-                  10% commission applies
-                </span>
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-gradient-to-br from-orange-50 to-orange-100/50">
-              <p className="text-xs font-medium tracking-wide text-orange-600 uppercase">Net Payout</p>
-              <p className="text-2xl font-bold text-orange-600">
-                {formatCurrency(Math.max(Number(earnings?.available || 0) * 0.9, 0))}
-              </p>
-              <p className="mt-1 text-xs text-orange-500/70">After 10% commission deduction</p>
-            </div>
-          </div>
-
-          <div className="mt-6 space-y-4">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-gray-600">Withdrawal Method</label>
-                <select
-                  value={withdrawalMethod}
-                  onChange={(e) => setWithdrawalMethod(e.target.value)}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-900 transition-all duration-200 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-                >
-                  <option value="bkash">💳 bKash</option>
-                  <option value="nagad">📱 Nagad</option>
-                  <option value="roket">🚀 Roket</option>
-                  <option value="bank">🏦 Bank Transfer</option>
-                </select>
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="mb-1.5 block text-xs font-medium text-gray-600">Account Details</label>
-                <input
-                  type="text"
-                  value={withdrawalAccount}
-                  onChange={(e) => setWithdrawalAccount(e.target.value)}
-                  placeholder="Enter account number / mobile number"
-                  className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-                />
-              </div>
-            </div>
-
-            <button
-              onClick={onWithdraw}
-              disabled={withdrawing || Number(earnings?.available || 0) <= 0}
-              className="relative w-full px-4 py-3 font-semibold text-white transition-all duration-200 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {withdrawing ? (
-                <span className="flex items-center justify-center gap-2">
-                  <svg className="w-5 h-5 animate-spin" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                  </svg>
-                  Processing Withdrawal...
-                </span>
-              ) : (
-                'Withdraw Full Balance'
-              )}
-            </button>
-
-            {Number(earnings?.available || 0) <= 0 && (
-              <div className="flex items-center gap-2 p-3 text-sm text-gray-500 rounded-lg bg-gray-50">
-                <IoWarningOutline className="w-4 h-4" />
-                No available balance to withdraw
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* 2FA Modal */}
-      {requires2FA && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-md mx-4">
-            <div className="relative overflow-hidden bg-white border border-orange-200 shadow-2xl rounded-2xl">
-              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-orange-500 to-orange-600"></div>
-
-              <div className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-orange-100 rounded-full">
-                      <svg className="w-5 h-5 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-semibold text-gray-900">2FA Verification Required</h3>
-                      <p className="text-xs text-gray-500">Enter the verification code sent to your email</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={onCancelVerification}
-                    className="p-1 text-gray-400 rounded-lg hover:bg-gray-100 hover:text-gray-600"
-                  >
-                    <IoClose size={20} />
-                  </button>
-                </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-gray-700">Verification Code</label>
-                    <input
-                      type="text"
-                      maxLength={6}
-                      value={verificationCode}
-                      onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="Enter 6-digit code"
-                      className="w-full px-4 py-3 font-mono text-2xl tracking-wider text-center text-gray-900 bg-white border border-gray-200 rounded-xl focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-                      autoFocus
-                    />
-                  </div>
-
-                  <div className="flex gap-3">
-                    <button
-                      onClick={onVerifyWithdrawal}
-                      disabled={verifyingWithdrawal || verificationCode.length !== 6}
-                      className="flex-1 rounded-xl bg-gradient-to-r from-green-500 to-green-600 px-4 py-2.5 font-semibold text-white transition-all duration-200 hover:from-green-600 hover:to-green-700 disabled:opacity-50"
-                    >
-                      {verifyingWithdrawal ? (
-                        <span className="flex items-center justify-center gap-2">
-                          <div className="w-4 h-4 border-2 border-white rounded-full animate-spin border-t-transparent" />
-                          Verifying...
-                        </span>
-                      ) : (
-                        'Verify & Withdraw'
-                      )}
-                    </button>
-                    <button
-                      onClick={onCancelVerification}
-                      disabled={verifyingWithdrawal}
-                      className="rounded-xl border border-gray-300 bg-white px-4 py-2.5 font-medium text-gray-700 transition-all duration-200 hover:bg-gray-50 disabled:opacity-50"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <WithdrawCard
+        earnings={earnings}
+        formatCurrency={formatCurrency}
+        withdrawing={withdrawing}
+        onWithdraw={onWithdraw}
+        withdrawalMethod={withdrawalMethod}
+        setWithdrawalMethod={setWithdrawalMethod}
+        withdrawalAccount={withdrawalAccount}
+        setWithdrawalAccount={setWithdrawalAccount}
+        requires2FA={requires2FA}
+        verificationCode={verificationCode}
+        setVerificationCode={setVerificationCode}
+        onVerifyWithdrawal={onVerifyWithdrawal}
+        verifyingWithdrawal={verifyingWithdrawal}
+        onCancelVerification={onCancelVerification}
+      />
 
       {/* Withdrawal History */}
       <div className="overflow-hidden bg-white border border-gray-100 shadow-sm rounded-2xl">
@@ -1122,9 +1368,12 @@ const Analytics = ({
             </div>
           ) : (
             <div className="space-y-3">
-              {withdrawalHistory.map((item) => (
-                <div
+              {withdrawalHistory.map((item, index) => (
+                <motion.div
                   key={item._id}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(index, 6) * 0.05, duration: 0.3 }}
                   className="relative p-4 transition-all duration-300 bg-white border border-gray-100 group rounded-xl hover:border-orange-100 hover:shadow-md"
                 >
                   <div className={`absolute left-0 top-0 h-full w-1 rounded-l-xl transition-all duration-300 group-hover:w-1.5 ${item.status === 'pending' ? 'bg-amber-500' :
@@ -1179,7 +1428,7 @@ const Analytics = ({
                       </div>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
             </div>
           )}
@@ -1191,13 +1440,14 @@ const Analytics = ({
         <div className="px-5 py-4 border-b border-gray-200">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-semibold text-gray-900">Earnings Trend</h3>
-            <button
+            <motion.button
+              whileTap={{ scale: 0.95 }}
               onClick={onRefresh}
               className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-50"
             >
               <IoRefreshOutline className={`h-3.5 w-3.5 ${analyticsLoading ? 'animate-spin' : ''}`} />
               Refresh
-            </button>
+            </motion.button>
           </div>
         </div>
 
@@ -1216,9 +1466,11 @@ const Analytics = ({
                       <span className="font-semibold text-gray-900">{formatCurrency(entry.amount)}</span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
-                      <div
-                        className="h-full transition-all duration-500 bg-orange-500 rounded-full"
-                        style={{ width: `${percentage}%` }}
+                      <motion.div
+                        className="h-full bg-orange-500 rounded-full"
+                        initial={{ width: 0 }}
+                        animate={{ width: `${percentage}%` }}
+                        transition={{ duration: 0.6, ease: EASE }}
                       />
                     </div>
                   </div>
@@ -1256,10 +1508,12 @@ const Analytics = ({
                   const percentage = (item.amount / maxAmount) * 100;
                   return (
                     <div key={`${item.name}-${idx}`} className="relative">
-                      <div
-                        className="absolute inset-y-0 left-0 transition-all duration-500 rounded-lg bg-orange-50"
-                        style={{ width: `${percentage}%` }}
-                      ></div>
+                      <motion.div
+                        className="absolute inset-y-0 left-0 rounded-lg bg-orange-50"
+                        initial={{ width: 0 }}
+                        animate={{ width: `${percentage}%` }}
+                        transition={{ duration: 0.6, ease: EASE, delay: idx * 0.05 }}
+                      ></motion.div>
                       <div className="relative flex items-center justify-between px-3 py-2.5">
                         <div className="flex items-center gap-3">
                           <span className={`w-6 text-sm font-semibold ${idx === 0 ? 'text-orange-500' : idx === 1 ? 'text-gray-500' : idx === 2 ? 'text-amber-600' : 'text-gray-400'
@@ -1315,10 +1569,12 @@ const Analytics = ({
                         <span className="font-semibold text-gray-900">{formatCurrency(entry.revenue)}</span>
                       </div>
                       <div className="relative h-2 overflow-hidden bg-gray-100 rounded-full">
-                        <div
-                          className="absolute inset-y-0 left-0 transition-all duration-700 rounded-full bg-gradient-to-r from-orange-500 to-orange-400"
-                          style={{ width: `${percentage}%` }}
-                        ></div>
+                        <motion.div
+                          className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-orange-500 to-orange-400"
+                          initial={{ width: 0 }}
+                          animate={{ width: `${percentage}%` }}
+                          transition={{ duration: 0.7, ease: EASE }}
+                        ></motion.div>
                       </div>
                     </div>
                   );
@@ -1384,10 +1640,12 @@ const Analytics = ({
                       key={`${item.productId}-${index}`}
                       className="relative overflow-hidden transition-all duration-200 bg-white border border-gray-100 group rounded-xl hover:border-amber-100"
                     >
-                      <div
-                        className="absolute inset-y-0 left-0 transition-all duration-500 bg-gradient-to-r from-amber-50 to-amber-100/30"
-                        style={{ width: `${percentage}%` }}
-                      ></div>
+                      <motion.div
+                        className="absolute inset-y-0 left-0 bg-gradient-to-r from-amber-50 to-amber-100/30"
+                        initial={{ width: 0 }}
+                        animate={{ width: `${percentage}%` }}
+                        transition={{ duration: 0.6, ease: EASE, delay: index * 0.05 }}
+                      ></motion.div>
                       <div className="relative flex items-center justify-between p-4">
                         <div className="flex items-center gap-3">
                           <div className={`flex h-8 w-8 items-center justify-center rounded-lg font-bold text-sm ${index === 0 ? 'bg-amber-500 text-white' :
@@ -1524,6 +1782,12 @@ const SellerDashboard = () => {
   );
 
   const availableSubcategories = selectedCategory?.subcategories || [];
+
+  const desktopTabs = useMemo(() => ([
+    { id: 'products', label: 'Products', icon: IoStorefront },
+    { id: 'orders', label: 'Orders', icon: IoBagHandle },
+    { id: 'analytics', label: 'Analytics', icon: IoStatsChart }
+  ]), []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -1901,508 +2165,578 @@ const SellerDashboard = () => {
     );
   }
 
+  const tabMeta = {
+    products: { title: 'My Products', subtitle: `${products.length} product${products.length === 1 ? '' : 's'} in your store` },
+    orders: { title: 'Order Management', subtitle: `${orders.length} total order${orders.length === 1 ? '' : 's'}` },
+    analytics: { title: 'Analytics', subtitle: 'Track your store performance metrics' }
+  };
+
   return (
-    <div className="min-h-screen pb-20 bg-gray-50 md:pb-0">
+    <div className="min-h-screen pb-24 bg-gray-50 md:pb-0">
       <div className="p-4 md:p-6 lg:p-8">
         {/* Header */}
-        <div className="mb-6 md:mb-8">
-          <div className="flex items-center gap-3 mb-2">
-            {isMobile && activeTab !== 'products' && (
-              <button onClick={() => setActiveTab('products')} className="p-2 rounded-lg hover:bg-gray-200">
-                <IoArrowBack size={20} />
-              </button>
-            )}
-            <h1 className="text-2xl font-bold text-gray-900 md:text-3xl">
-              {activeTab === 'products' ? 'My Products' : activeTab === 'orders' ? 'Order Management' : 'Analytics'}
-            </h1>
-          </div>
-          <p className="text-sm text-gray-600 md:text-base">
-            {activeTab === 'products' && `You have ${products.length} products in your store`}
-            {activeTab === 'orders' && `You have ${orders.length} total orders`}
-            {activeTab === 'analytics' && 'Track your store performance metrics'}
-          </p>
-        </div>
-
-        {/* Desktop Tabs */}
-        {!isMobile && (
-          <div className="mb-6 border-b border-gray-200">
-            <nav className="flex space-x-8">
-              {[
-                { id: 'products', label: 'Products', icon: IoStorefront },
-                { id: 'orders', label: 'Orders', icon: IoBagHandle },
-                { id: 'analytics', label: 'Analytics', icon: IoStatsChart }
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 border-b-2 px-1 py-4 text-sm font-medium transition-colors ${activeTab === tab.id
-                    ? 'border-orange-500 text-orange-600'
-                    : 'border-transparent text-gray-600 hover:text-gray-900'
-                    }`}
-                >
-                  <tab.icon className="text-lg" />
-                  {tab.label}
+        <div className="mb-5 overflow-hidden bg-white border border-gray-100 shadow-sm rounded-2xl md:mb-7">
+          <div className="relative px-5 py-5 bg-gradient-to-r from-orange-500 via-orange-500 to-amber-400 md:px-7 md:py-6">
+            <div className="absolute w-40 h-40 rounded-full -right-10 -top-16 bg-white/10"></div>
+            <div className="absolute w-24 h-24 rounded-full -right-4 bottom-4 bg-white/10"></div>
+            <div className="relative flex items-center gap-3">
+              {isMobile && activeTab !== 'products' && (
+                <button onClick={() => setActiveTab('products')} className="p-2 text-white rounded-lg hover:bg-white/15">
+                  <IoArrowBack size={20} />
                 </button>
-              ))}
-            </nav>
-          </div>
-        )}
-
-        {/* Analytics Tab */}
-        {activeTab === 'analytics' && (
-          <Analytics
-            products={products}
-            orders={orders}
-            earnings={earnings}
-            formatCurrency={formatCurrency}
-            analyticsLoading={analyticsLoading}
-            onRefresh={fetchAnalyticsData}
-            withdrawalMethod={withdrawalMethod}
-            setWithdrawalMethod={setWithdrawalMethod}
-            withdrawalAccount={withdrawalAccount}
-            setWithdrawalAccount={setWithdrawalAccount}
-            withdrawing={withdrawing}
-            onWithdraw={handleWithdraw}
-            withdrawalHistory={withdrawalHistory}
-            requires2FA={requires2FA}
-            verificationCode={verificationCode}
-            setVerificationCode={setVerificationCode}
-            verifyingWithdrawal={verifyingWithdrawal}
-            onVerifyWithdrawal={handleVerifyWithdrawal}
-            onCancelVerification={handleCancelWithdrawalVerification}
-            sellerAnalytics={sellerAnalytics}
-          />
-        )}
-
-        {/* Products Tab */}
-        {activeTab === 'products' && (
-          <div>
-            {isMobile ? (
-              <div className="mb-4">
-                <div className="flex gap-2 mb-3">
-                  <div className="relative flex-1">
-                    <input
-                      type="text"
-                      placeholder="Search products..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full py-3 pl-10 pr-4 text-sm text-gray-900 placeholder-gray-500 bg-white border border-gray-300 rounded-lg focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500"
-                    />
-                    <IoSearch className="absolute left-3 top-3.5 text-gray-400" size={18} />
-                  </div>
-                  <button
-                    onClick={() => setShowFilters(!showFilters)}
-                    className="px-4 py-3 border border-gray-300 rounded-lg"
-                  >
-                    <IoFilter size={20} className="text-gray-600" />
-                  </button>
-                </div>
-
-                {showFilters && (
-                  <div className="p-4 mb-4 bg-white border border-gray-200 rounded-lg">
-                    <h4 className="mb-3 text-sm font-medium">Filter Products</h4>
-                    <div className="space-y-2">
-                      <button onClick={() => setFilterStatus('all')} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${filterStatus === 'all' ? 'bg-orange-100 text-orange-600' : 'hover:bg-gray-100'}`}>All Products</button>
-                      <button onClick={() => setFilterStatus('active')} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${filterStatus === 'active' ? 'bg-orange-100 text-orange-600' : 'hover:bg-gray-100'}`}>Active</button>
-                      <button onClick={() => setFilterStatus('low-stock')} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${filterStatus === 'low-stock' ? 'bg-orange-100 text-orange-600' : 'hover:bg-gray-100'}`}>Low Stock (&lt;10)</button>
-                    </div>
-                  </div>
-                )}
-
-                <button onClick={openAddProductPage} className="flex items-center justify-center w-full gap-2 py-3 text-white bg-orange-500 rounded-lg hover:bg-orange-600">
-                  Add New Product
-                </button>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-4 mb-6">
-                {/* Title Row */}
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-gray-900 sm:text-xl">
-                    Your Products ({products.length})
-                  </h2>
-                  <button
-                    onClick={openAddProductPage}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-orange-500 rounded-lg hover:bg-orange-600 transition-colors sm:gap-2 sm:px-4 sm:py-2 sm:text-sm"
-                  >
-                    <IoAdd size={16} className="sm:w-5 sm:h-5" />
-                    <span className="hidden xs:inline">Add Product</span>
-                    <span className="xs:hidden">Add</span>
-                  </button>
-                </div>
-
-                {/* Banner - Full width on mobile */}
-
-
-                {/* Search and Filter Row */}
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="relative flex-1">
-                    <IoSearch className="absolute text-gray-400 transform -translate-y-1/2 left-3 top-1/2" size={16} />
-                    <input
-                      type="text"
-                      placeholder="Search products..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full py-2 pl-10 pr-4 text-sm text-gray-900 placeholder-gray-500 bg-white border border-gray-300 rounded-lg focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 sm:py-2.5"
-                    />
-                  </div>
-
-                  {/* Optional: Filter buttons for mobile */}
-                  <div className="flex gap-2 pb-1 overflow-x-auto sm:pb-0">
-                    <button
-                      onClick={() => setFilterStatus('all')}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-colors ${filterStatus === 'all'
-                        ? 'bg-orange-500 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                        }`}
-                    >
-                      All
-                    </button>
-                    <button
-                      onClick={() => setFilterStatus('active')}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-colors ${filterStatus === 'active'
-                        ? 'bg-orange-500 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                        }`}
-                    >
-                      Active
-                    </button>
-                    <button
-                      onClick={() => setFilterStatus('low-stock')}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-colors ${filterStatus === 'low-stock'
-                        ? 'bg-orange-500 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                        }`}
-                    >
-                      Low Stock
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {products.length === 0 ? (
-              <div className="p-8 text-center bg-white border border-gray-200 rounded-lg md:p-12">
-                <FaBoxes className="w-16 h-16 mx-auto mb-4 text-gray-400" />
-                <h3 className="mb-2 text-lg font-medium">No products yet</h3>
-                <p className="mb-4 text-sm text-gray-500">Get started by adding your first product</p>
-                <button onClick={openAddProductPage} className="px-4 py-2 text-sm text-white bg-orange-500 rounded-lg hover:bg-orange-600">
-                  Add Product
-                </button>
-              </div>
-            ) : (
-              <>
-                {isMobile ? (
-                  filteredProducts.map((product) => (
-                    <MobileProductCard
-                      key={product._id}
-                      product={product}
-                      onEdit={openEditProductModal}
-                      onDelete={handleDeleteClick}
-                      formatCurrency={formatCurrency}
-                    />
-                  ))
-                ) : (
-                  <div className="overflow-hidden bg-white border border-gray-200 rounded-lg">
-                    <div className="overflow-x-auto">
-                      <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-gray-50">
-                          <tr>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Product</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Price</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Stock</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Sold</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Rating</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Status</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-200">
-                          {filteredProducts.map((product) => (
-                            <tr key={product._id} className="hover:bg-gray-50">
-                              <td className="px-6 py-4">
-                                <div className="flex items-center gap-3">
-                                  {product.images && product.images.length > 0 ? (
-                                    <img src={getImageUrl(product.images[0])} alt={product.name} loading="lazy" className="object-cover w-10 h-10 rounded" />
-                                  ) : (
-                                    <div className="w-10 h-10 bg-gray-200 rounded" />
-                                  )}
-                                  <div>
-                                    <div className="text-sm font-medium">{product.name}</div>
-                                    <div className="text-xs text-gray-500">{product.category}</div>
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="px-6 py-4 font-medium">{formatCurrency(product.price)}</td>
-                              <td className="px-6 py-4">
-                                <span className={product.stock < 10 ? 'text-red-600' : 'text-green-600'}>
-                                  {product.stock || 0}
-                                </span>
-                              </td>
-                              <td className="px-6 py-4">{product.soldCount || 0}</td>
-                              <td className="px-6 py-4">
-                                <div className="flex items-center gap-1">
-                                  <FaStar className="text-xs text-yellow-400" />
-                                  <span>{product.averageRating?.toFixed(1) || '0.0'}</span>
-                                </div>
-                              </td>
-                              <td className="px-6 py-4">
-                                <span className={`rounded-full px-2 py-1 text-xs font-medium ${product.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
-                                  {product.isActive ? 'Active' : 'Inactive'}
-                                </span>
-                              </td>
-                              <td className="px-6 py-4">
-                                <div className="flex gap-2">
-                                  <button
-                                    onClick={() => openEditProductModal(product)}
-                                    className="p-2 text-blue-600 rounded-lg hover:bg-blue-50"
-                                  >
-                                    <IoCreate className="text-lg" />
-                                  </button>
-                                  <button
-                                    onClick={() => handleDeleteClick(product._id)}
-                                    className="p-2 text-red-600 rounded-lg hover:bg-red-50"
-                                  >
-                                    <IoTrash className="text-lg" />
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-            <div className="overflow-hidden shadow-md bg-gradient-to-r from-amber-500 to-orange-500 rounded-xl">
-              <div className="px-4 py-3 sm:px-5 sm:py-4">
-                <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
-                  <div className="flex items-center gap-2 sm:gap-3">
-                    <span className="text-lg text-white sm:text-2xl"><IoRocket /></span>
-                    <div>
-                      <p className="text-xs font-medium text-white sm:text-sm">
-                        Sponsor a product & boost sales!
-                      </p>
-                      <p className="hidden text-xs text-white/80 sm:block">
-                        Get featured placement and reach more customers
-                      </p>
-                    </div>
-                  </div>
-                  <Link
-                    to="/seller/sponsored-ads"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-600 transition-all duration-300 bg-white rounded-lg hover:bg-gray-50 hover:shadow-md whitespace-nowrap sm:gap-2 sm:px-4 sm:py-2 sm:text-sm"
-                  >
-                    Sponsor Now
-                    <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                    </svg>
-                  </Link>
-                </div>
+              )}
+              <div>
+                <p className="text-xs font-medium tracking-wide text-white/80">Seller dashboard</p>
+                <h1 className="text-2xl font-bold text-white md:text-3xl">
+                  {tabMeta[activeTab].title}
+                </h1>
+                <p className="mt-1 text-sm text-white/85">
+                  {tabMeta[activeTab].subtitle}
+                </p>
               </div>
             </div>
           </div>
-        )}
 
-        {/* Orders Tab */}
-        {activeTab === 'orders' && (
-          <div>
-            {isMobile && (
-              <div className="flex gap-2 mb-4">
-                <button onClick={() => setFilterStatus('all')} className={`flex-1 rounded-lg border px-3 py-2 text-sm ${filterStatus === 'all' ? 'border-orange-500 bg-orange-500 text-white' : 'border-gray-300 text-gray-600'}`}>All</button>
-                <button onClick={() => setFilterStatus('pending')} className={`flex-1 rounded-lg border px-3 py-2 text-sm ${filterStatus === 'pending' ? 'border-yellow-500 bg-yellow-500 text-white' : 'border-gray-300 text-gray-600'}`}>Pending</button>
-                <button onClick={() => setFilterStatus('processing')} className={`flex-1 rounded-lg border px-3 py-2 text-sm ${filterStatus === 'processing' ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300 text-gray-600'}`}>Processing</button>
-              </div>
-            )}
-
-            {!isMobile && (
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-2">
-                  <button onClick={() => setOrdersView('orders')} className={`rounded-lg border px-4 py-2 text-sm font-medium ${ordersView === 'orders' ? 'border-orange-500 bg-orange-500 text-white' : 'border-gray-300 text-gray-700'}`}>Orders ({orders.length})</button>
-                  <button onClick={() => setOrdersView('returns')} className={`rounded-lg border px-4 py-2 text-sm font-medium ${ordersView === 'returns' ? 'border-orange-500 bg-orange-500 text-white' : 'border-gray-300 text-gray-700'}`}>Returns ({returnRequests.length})</button>
-                </div>
-                <select
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                  className="px-4 py-2 bg-white border border-gray-300 rounded-lg focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500"
+          {/* Desktop Tabs — segmented control inside the header card */}
+          {!isMobile && (
+            <nav className="flex gap-1 px-3 py-2 border-t border-gray-100">
+              {desktopTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${activeTab === tab.id
+                    ? 'text-orange-600'
+                    : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'
+                    }`}
                 >
-                  <option value="all">All Orders</option>
-                  <option value="pending">Pending</option>
-                  <option value="processing">Processing</option>
-                  <option value="shipped">Shipped</option>
-                  <option value="delivered">Delivered</option>
-                  <option value="cancelled">Cancelled</option>
-                </select>
-              </div>
+                  {activeTab === tab.id && (
+                    <motion.span
+                      layoutId="desktop-tab-pill"
+                      className="absolute inset-0 rounded-xl bg-orange-50"
+                      transition={{ type: 'spring', stiffness: 500, damping: 40 }}
+                    />
+                  )}
+                  <tab.icon className="relative text-lg" />
+                  <span className="relative">{tab.label}</span>
+                  {tab.id === 'products' && (
+                    <span className={`relative rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${activeTab === tab.id ? 'bg-orange-100 text-orange-600' : 'bg-gray-100 text-gray-500'}`}>
+                      {products.length}
+                    </span>
+                  )}
+                  {tab.id === 'orders' && (
+                    <span className={`relative rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${activeTab === tab.id ? 'bg-orange-100 text-orange-600' : 'bg-gray-100 text-gray-500'}`}>
+                      {orders.length}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </nav>
+          )}
+        </div>
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2, ease: EASE }}
+          >
+            {/* Analytics Tab */}
+            {activeTab === 'analytics' && (
+              <Analytics
+                products={products}
+                orders={orders}
+                earnings={earnings}
+                formatCurrency={formatCurrency}
+                analyticsLoading={analyticsLoading}
+                onRefresh={fetchAnalyticsData}
+                withdrawalMethod={withdrawalMethod}
+                setWithdrawalMethod={setWithdrawalMethod}
+                withdrawalAccount={withdrawalAccount}
+                setWithdrawalAccount={setWithdrawalAccount}
+                withdrawing={withdrawing}
+                onWithdraw={handleWithdraw}
+                withdrawalHistory={withdrawalHistory}
+                requires2FA={requires2FA}
+                verificationCode={verificationCode}
+                setVerificationCode={setVerificationCode}
+                verifyingWithdrawal={verifyingWithdrawal}
+                onVerifyWithdrawal={handleVerifyWithdrawal}
+                onCancelVerification={handleCancelWithdrawalVerification}
+                sellerAnalytics={sellerAnalytics}
+              />
             )}
 
-            {activeOrdersCount === 0 ? (
-              ordersView === 'orders' ? (
-                <div className="p-8 text-center bg-white border border-gray-200 rounded-lg md:p-12">
-                  <FaShoppingBag className="w-16 h-16 mx-auto mb-4 text-gray-400" />
-                  <h3 className="mb-2 text-lg font-medium">No orders yet</h3>
-                  <p className="text-sm text-gray-500">When customers place orders, they'll appear here</p>
-                </div>
-              ) : (
-                <div className="p-8 text-center bg-white border border-gray-200 rounded-lg md:p-12">
-                  <FaShoppingBag className="w-16 h-16 mx-auto mb-4 text-gray-400" />
-                  <h3 className="mb-2 text-lg font-medium">No return requests yet</h3>
-                  <p className="text-sm text-gray-500">Submitted customer return requests will appear here</p>
-                </div>
-              )
-            ) : (
-              <>
-                {ordersView === 'orders' ? isMobile ? (
-                  filteredOrders.map((order) => (
-                    <div key={order._id}>
-                      <MobileOrderCard
-                        order={order}
-                        onStatusChange={handleUpdateOrderStatus}
-                        formatCurrency={formatCurrency}
-                        getStatusColor={getStatusColor}
-                      />
+            {/* Products Tab */}
+            {activeTab === 'products' && (
+              <div>
+                {isMobile ? (
+                  <div className="mb-4">
+                    <div className="flex gap-2 mb-3">
+                      <div className="relative flex-1">
+                        <input
+                          type="text"
+                          placeholder="Search products..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          className="w-full py-3 pl-10 pr-4 text-sm text-gray-900 placeholder-gray-400 bg-white border border-gray-200 rounded-full shadow-sm focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+                        />
+                        <IoSearch className="absolute left-4 top-3.5 text-gray-400" size={18} />
+                      </div>
                       <button
-                        onClick={() => openOrderDetails(order)}
-                        className="w-full px-3 py-2 mb-4 text-sm font-medium text-orange-700 border border-orange-200 rounded-lg bg-orange-50 hover:bg-orange-100"
+                        onClick={() => setShowFilters(!showFilters)}
+                        className="px-4 py-3 bg-white border border-gray-200 rounded-full shadow-sm"
                       >
-                        View Customer Details
+                        <IoFilter size={20} className="text-gray-600" />
                       </button>
                     </div>
-                  ))
-                ) : (
-                  <div className="overflow-hidden bg-white border border-gray-200 rounded-lg">
-                    <div className="overflow-x-auto">
-                      <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-gray-50">
-                          <tr>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Order ID</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Customer</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Products</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Total</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Status</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Date</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-200">
-                          {filteredOrders.map((order) => (
-                            <tr key={order._id} className="hover:bg-gray-50">
-                              <td className="px-6 py-4 text-sm font-medium">#{order._id?.slice(-8) || 'N/A'}</td>
-                              <td className="px-6 py-4">
-                                <div className="text-sm">{order.customer?.name || order.userId?.name || 'N/A'}</div>
-                                <div className="text-xs text-gray-500">{order.customer?.email || order.userId?.email || 'N/A'}</div>
-                                {order.customer?.phone && (
-                                  <div className="text-xs text-gray-500">{order.customer.phone}</div>
-                                )}
-                              </td>
-                              <td className="px-6 py-4">
-                                <div className="max-w-xs">
-                                  {order.items?.slice(0, 2).map((item, idx) => (
-                                    <div key={idx} className="text-xs">{item.name} x{item.quantity}</div>
-                                  ))}
-                                  {order.items?.length > 2 && (
-                                    <div className="mt-1 text-xs text-gray-500">+{order.items.length - 2} more</div>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="px-6 py-4 font-medium">
-                                {formatCurrency(order.sellerAmount || order.items?.reduce((sum, item) => sum + (item.price * item.quantity), 0) || 0)}
-                              </td>
-                              <td className="px-6 py-4">
-                                <select
-                                  value={order.status || 'pending'}
-                                  onChange={(e) => handleUpdateOrderStatus(order._id, e.target.value)}
-                                  className={`rounded-full border px-2 py-1 text-xs font-medium ${getStatusColor(order.status)} focus:outline-none focus:ring-2 focus:ring-orange-500`}
-                                >
-                                  <option value="pending">Pending</option>
-                                  <option value="processing">Processing</option>
-                                  <option value="shipped">Shipped</option>
-                                  <option value="delivered">Delivered</option>
-                                  <option value="cancelled">Cancelled</option>
-                                </select>
-                              </td>
-                              <td className="px-6 py-4 text-xs text-gray-500">
-                                {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'N/A'}
-                              </td>
-                              <td className="px-6 py-4">
-                                <div className="flex gap-2">
-                                  <button
-                                    onClick={() => handleUpdateOrderStatus(order._id, 'shipped')}
-                                    className="p-2 text-blue-600 rounded-lg hover:bg-blue-50"
-                                  >
-                                    <BsTruck className="text-lg" />
-                                  </button>
-                                  <button
-                                    onClick={() => handleUpdateOrderStatus(order._id, 'delivered')}
-                                    className="p-2 text-green-600 rounded-lg hover:bg-green-50"
-                                  >
-                                    <BsCheckCircle className="text-lg" />
-                                  </button>
-                                  <button
-                                    onClick={() => openOrderDetails(order)}
-                                    className="px-2 py-1 text-xs font-medium text-orange-700 rounded-lg bg-orange-50 hover:bg-orange-100"
-                                  >
-                                    Details
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+
+                    <AnimatePresence>
+                      {showFilters && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.2 }}
+                          className="overflow-hidden"
+                        >
+                          <div className="p-4 mb-4 bg-white border border-gray-100 shadow-sm rounded-2xl">
+                            <h4 className="mb-3 text-sm font-medium">Filter Products</h4>
+                            <div className="space-y-2">
+                              <button onClick={() => setFilterStatus('all')} className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${filterStatus === 'all' ? 'bg-orange-100 text-orange-600' : 'hover:bg-gray-100'}`}>All Products</button>
+                              <button onClick={() => setFilterStatus('active')} className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${filterStatus === 'active' ? 'bg-orange-100 text-orange-600' : 'hover:bg-gray-100'}`}>Active</button>
+                              <button onClick={() => setFilterStatus('low-stock')} className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${filterStatus === 'low-stock' ? 'bg-orange-100 text-orange-600' : 'hover:bg-gray-100'}`}>Low Stock (&lt;10)</button>
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    <motion.button
+                      whileTap={{ scale: 0.98 }}
+                      onClick={openAddProductPage}
+                      className="flex items-center justify-center w-full gap-2 py-3 text-white bg-orange-500 rounded-full shadow-sm hover:bg-orange-600"
+                    >
+                      <IoAdd size={18} />
+                      Add New Product
+                    </motion.button>
                   </div>
                 ) : (
-                  <div className="overflow-hidden bg-white border border-gray-200 rounded-lg">
-                    <div className="overflow-x-auto">
-                      <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-gray-50">
-                          <tr>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Order</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Customer</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Details</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Reason</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Image</th>
-                            <th className="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-200">
-                          {returnRequests.map((request) => (
-                            <tr key={request._id} className="hover:bg-gray-50">
-                              <td className="px-6 py-4 text-sm font-medium">#{String(request.orderId || '').slice(-8)}</td>
-                              <td className="px-6 py-4 text-sm">
-                                <div>{request.name}</div>
-                                <div className="text-xs text-gray-500">{request.number}</div>
-                              </td>
-                              <td className="px-6 py-4 text-xs text-gray-600">
-                                <div className="font-medium text-gray-800">{request.itemName || 'Product'}</div>
-                                <div>Qty: {request.quantity}</div>
-                                <div className="max-w-xs truncate">{request.address}</div>
-                              </td>
-                              <td className="max-w-xs px-6 py-4 text-xs text-gray-600">{request.reason}</td>
-                              <td className="px-6 py-4">
-                                {request.image ? (
-                                  <a href={getImageUrl(request.image)} target="_blank" rel="noreferrer" className="text-xs font-medium text-blue-600 hover:underline">View Image</a>
-                                ) : (
-                                  <span className="text-xs text-gray-400">No image</span>
-                                )}
-                              </td>
-                              <td className="px-6 py-4">
-                                <span className="inline-flex px-2 py-1 text-xs font-medium rounded-full text-amber-700 bg-amber-100">
-                                  {request.status || 'pending'}
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                  <div className="flex flex-col gap-4 mb-6">
+                    {/* Title Row */}
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-lg font-semibold text-gray-900 sm:text-xl">
+                        Your Products <span className="font-normal text-gray-400">({products.length})</span>
+                      </h2>
+                      <motion.button
+                        whileTap={{ scale: 0.97 }}
+                        onClick={openAddProductPage}
+                        className="flex items-center gap-1.5 rounded-full bg-orange-500 px-3.5 py-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-orange-600 sm:gap-2 sm:px-4 sm:text-sm"
+                      >
+                        <IoAdd size={16} className="sm:w-5 sm:h-5" />
+                        <span className="hidden xs:inline">Add Product</span>
+                        <span className="xs:hidden">Add</span>
+                      </motion.button>
+                    </div>
+
+                    {/* Search and Filter Row */}
+                    <div className="flex flex-col gap-3 p-3 bg-white border border-gray-100 shadow-sm rounded-2xl sm:flex-row sm:items-center sm:justify-between">
+                      <div className="relative flex-1">
+                        <IoSearch className="absolute text-gray-400 transform -translate-y-1/2 left-4 top-1/2" size={16} />
+                        <input
+                          type="text"
+                          placeholder="Search products..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          className="w-full py-2.5 pl-10 pr-4 text-sm text-gray-900 placeholder-gray-400 bg-gray-50 border border-transparent rounded-full focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+                        />
+                      </div>
+
+                      <div className="flex gap-2 pb-1 overflow-x-auto sm:pb-0">
+                        <button
+                          onClick={() => setFilterStatus('all')}
+                          className={`px-3.5 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-colors ${filterStatus === 'all'
+                            ? 'bg-orange-500 text-white'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                        >
+                          All
+                        </button>
+                        <button
+                          onClick={() => setFilterStatus('active')}
+                          className={`px-3.5 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-colors ${filterStatus === 'active'
+                            ? 'bg-orange-500 text-white'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                        >
+                          Active
+                        </button>
+                        <button
+                          onClick={() => setFilterStatus('low-stock')}
+                          className={`px-3.5 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-colors ${filterStatus === 'low-stock'
+                            ? 'bg-orange-500 text-white'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                        >
+                          Low stock
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
-              </>
+
+                {products.length === 0 ? (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="p-8 text-center bg-white border border-gray-100 shadow-sm rounded-2xl md:p-12"
+                  >
+                    <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 rounded-full bg-orange-50">
+                      <FaBoxes className="text-orange-400 w-7 h-7" />
+                    </div>
+                    <h3 className="mb-2 text-lg font-medium">No products yet</h3>
+                    <p className="mb-4 text-sm text-gray-500">Get started by adding your first product</p>
+                    <button onClick={openAddProductPage} className="px-4 py-2 text-sm text-white bg-orange-500 rounded-full hover:bg-orange-600">
+                      Add Product
+                    </button>
+                  </motion.div>
+                ) : (
+                  <>
+                    {isMobile ? (
+                      <AnimatePresence initial={false}>
+                        {filteredProducts.map((product) => (
+                          <MobileProductCard
+                            key={product._id}
+                            product={product}
+                            onEdit={openEditProductModal}
+                            onDelete={handleDeleteClick}
+                            formatCurrency={formatCurrency}
+                          />
+                        ))}
+                      </AnimatePresence>
+                    ) : (
+                      <div className="overflow-hidden bg-white border border-gray-100 shadow-sm rounded-2xl">
+                        <div className="overflow-x-auto">
+                          <table className="min-w-full divide-y divide-gray-100">
+                            <thead className="bg-gray-50/80">
+                              <tr>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Product</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Price</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Stock</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Sold</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Rating</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Status</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                              {filteredProducts.map((product, rowIdx) => (
+                                <tr key={product._id} className={`transition-colors hover:bg-orange-50/40 ${rowIdx % 2 === 1 ? 'bg-gray-50/40' : ''}`}>
+                                  <td className="px-6 py-4">
+                                    <div className="flex items-center gap-3">
+                                      {product.images && product.images.length > 0 ? (
+                                        <img src={getImageUrl(product.images[0])} alt={product.name} loading="lazy" className="object-cover border border-gray-100 w-11 h-11 rounded-xl" />
+                                      ) : (
+                                        <div className="flex items-center justify-center bg-gray-100 w-11 h-11 rounded-xl">
+                                          <IoImageOutline className="text-gray-400" size={18} />
+                                        </div>
+                                      )}
+                                      <div>
+                                        <div className="text-sm font-medium text-gray-900">{product.name}</div>
+                                        <div className="text-xs text-gray-500">{product.category}</div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="px-6 py-4 font-medium text-gray-900">{formatCurrency(product.price)}</td>
+                                  <td className="px-6 py-4">
+                                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${product.stock < 10 ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`}>
+                                      {product.stock || 0}
+                                    </span>
+                                  </td>
+                                  <td className="px-6 py-4 text-gray-600">{product.soldCount || 0}</td>
+                                  <td className="px-6 py-4">
+                                    <div className="flex items-center gap-1">
+                                      <FaStar className="text-xs text-yellow-400" />
+                                      <span className="text-gray-700">{product.averageRating?.toFixed(1) || '0.0'}</span>
+                                    </div>
+                                  </td>
+                                  <td className="px-6 py-4">
+                                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${product.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
+                                      <span className={`h-1.5 w-1.5 rounded-full ${product.isActive ? 'bg-green-500' : 'bg-gray-400'}`}></span>
+                                      {product.isActive ? 'Active' : 'Inactive'}
+                                    </span>
+                                  </td>
+                                  <td className="px-6 py-4">
+                                    <div className="flex gap-2">
+                                      <button
+                                        onClick={() => openEditProductModal(product)}
+                                        className="p-2 text-blue-600 rounded-lg hover:bg-blue-50"
+                                      >
+                                        <IoCreate className="text-lg" />
+                                      </button>
+                                      <button
+                                        onClick={() => handleDeleteClick(product._id)}
+                                        className="p-2 text-red-600 rounded-lg hover:bg-red-50"
+                                      >
+                                        <IoTrash className="text-lg" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+                <div className="mt-6 overflow-hidden shadow-md bg-gradient-to-r from-amber-500 to-orange-500 rounded-2xl">
+                  <div className="px-4 py-3 sm:px-5 sm:py-4">
+                    <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
+                      <div className="flex items-center gap-2 sm:gap-3">
+                        <span className="text-lg text-white sm:text-2xl"><IoRocket /></span>
+                        <div>
+                          <p className="text-xs font-medium text-white sm:text-sm">
+                            Sponsor a product & boost sales!
+                          </p>
+                          <p className="hidden text-xs text-white/80 sm:block">
+                            Get featured placement and reach more customers
+                          </p>
+                        </div>
+                      </div>
+                      <Link
+                        to="/seller/sponsored-ads"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-600 transition-all duration-300 bg-white rounded-lg hover:bg-gray-50 hover:shadow-md whitespace-nowrap sm:gap-2 sm:px-4 sm:py-2 sm:text-sm"
+                      >
+                        Sponsor Now
+                        <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                        </svg>
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
-          </div>
-        )}
+
+            {/* Orders Tab */}
+            {activeTab === 'orders' && (
+              <div>
+                {isMobile && (
+                  <div className="flex gap-2 p-1 mb-4 bg-gray-100 rounded-full">
+                    <button onClick={() => setFilterStatus('all')} className={`flex-1 rounded-full px-3 py-2 text-xs font-medium transition-colors ${filterStatus === 'all' ? 'bg-white text-orange-600 shadow-sm' : 'text-gray-500'}`}>All</button>
+                    <button onClick={() => setFilterStatus('pending')} className={`flex-1 rounded-full px-3 py-2 text-xs font-medium transition-colors ${filterStatus === 'pending' ? 'bg-white text-amber-600 shadow-sm' : 'text-gray-500'}`}>Pending</button>
+                    <button onClick={() => setFilterStatus('processing')} className={`flex-1 rounded-full px-3 py-2 text-xs font-medium transition-colors ${filterStatus === 'processing' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500'}`}>Processing</button>
+                  </div>
+                )}
+
+                {!isMobile && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-3 mb-6 bg-white border border-gray-100 shadow-sm rounded-2xl">
+                    <div className="flex items-center gap-1 p-1 bg-gray-100 rounded-full">
+                      <button onClick={() => setOrdersView('orders')} className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${ordersView === 'orders' ? 'bg-white text-orange-600 shadow-sm' : 'text-gray-500'}`}>Orders ({orders.length})</button>
+                      <button onClick={() => setOrdersView('returns')} className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${ordersView === 'returns' ? 'bg-white text-orange-600 shadow-sm' : 'text-gray-500'}`}>Returns ({returnRequests.length})</button>
+                    </div>
+                    <select
+                      value={filterStatus}
+                      onChange={(e) => setFilterStatus(e.target.value)}
+                      className="px-4 py-2 text-sm border border-transparent rounded-full bg-gray-50 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+                    >
+                      <option value="all">All Orders</option>
+                      <option value="pending">Pending</option>
+                      <option value="processing">Processing</option>
+                      <option value="shipped">Shipped</option>
+                      <option value="delivered">Delivered</option>
+                      <option value="cancelled">Cancelled</option>
+                    </select>
+                  </div>
+                )}
+
+                {activeOrdersCount === 0 ? (
+                  ordersView === 'orders' ? (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      className="p-8 text-center bg-white border border-gray-100 shadow-sm rounded-2xl md:p-12"
+                    >
+                      <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 rounded-full bg-orange-50">
+                        <FaShoppingBag className="text-orange-400 w-7 h-7" />
+                      </div>
+                      <h3 className="mb-2 text-lg font-medium">No orders yet</h3>
+                      <p className="text-sm text-gray-500">When customers place orders, they'll appear here</p>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      className="p-8 text-center bg-white border border-gray-100 shadow-sm rounded-2xl md:p-12"
+                    >
+                      <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 rounded-full bg-orange-50">
+                        <FaShoppingBag className="text-orange-400 w-7 h-7" />
+                      </div>
+                      <h3 className="mb-2 text-lg font-medium">No return requests yet</h3>
+                      <p className="text-sm text-gray-500">Submitted customer return requests will appear here</p>
+                    </motion.div>
+                  )
+                ) : (
+                  <>
+                    {ordersView === 'orders' ? isMobile ? (
+                      <AnimatePresence initial={false}>
+                        {filteredOrders.map((order) => (
+                          <div key={order._id}>
+                            <MobileOrderCard
+                              order={order}
+                              onStatusChange={handleUpdateOrderStatus}
+                              formatCurrency={formatCurrency}
+                              getStatusColor={getStatusColor}
+                            />
+                            <motion.button
+                              whileTap={{ scale: 0.98 }}
+                              onClick={() => openOrderDetails(order)}
+                              className="w-full px-3 py-2 mb-4 text-sm font-medium text-orange-700 border border-orange-200 rounded-full bg-orange-50 hover:bg-orange-100"
+                            >
+                              View Customer Details
+                            </motion.button>
+                          </div>
+                        ))}
+                      </AnimatePresence>
+                    ) : (
+                      <div className="overflow-hidden bg-white border border-gray-100 shadow-sm rounded-2xl">
+                        <div className="overflow-x-auto">
+                          <table className="min-w-full divide-y divide-gray-100">
+                            <thead className="bg-gray-50/80">
+                              <tr>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Order ID</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Customer</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Products</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Total</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Status</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Date</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                              {filteredOrders.map((order, rowIdx) => (
+                                <tr key={order._id} className={`transition-colors hover:bg-orange-50/40 ${rowIdx % 2 === 1 ? 'bg-gray-50/40' : ''}`}>
+                                  <td className="px-6 py-4 text-sm font-medium">#{order._id?.slice(-8) || 'N/A'}</td>
+                                  <td className="px-6 py-4">
+                                    <div className="text-sm">{order.customer?.name || order.userId?.name || 'N/A'}</div>
+                                    <div className="text-xs text-gray-500">{order.customer?.email || order.userId?.email || 'N/A'}</div>
+                                    {order.customer?.phone && (
+                                      <div className="text-xs text-gray-500">{order.customer.phone}</div>
+                                    )}
+                                  </td>
+                                  <td className="px-6 py-4">
+                                    <div className="max-w-xs">
+                                      {order.items?.slice(0, 2).map((item, idx) => (
+                                        <div key={idx} className="text-xs">{item.name} x{item.quantity}</div>
+                                      ))}
+                                      {order.items?.length > 2 && (
+                                        <div className="mt-1 text-xs text-gray-500">+{order.items.length - 2} more</div>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="px-6 py-4 font-medium">
+                                    {formatCurrency(order.sellerAmount || order.items?.reduce((sum, item) => sum + (item.price * item.quantity), 0) || 0)}
+                                  </td>
+                                  <td className="px-6 py-4">
+                                    <select
+                                      value={order.status || 'pending'}
+                                      onChange={(e) => handleUpdateOrderStatus(order._id, e.target.value)}
+                                      className={`rounded-full border px-2 py-1 text-xs font-medium ${getStatusColor(order.status)} focus:outline-none focus:ring-2 focus:ring-orange-500`}
+                                    >
+                                      <option value="pending">Pending</option>
+                                      <option value="processing">Processing</option>
+                                      <option value="shipped">Shipped</option>
+                                      <option value="delivered">Delivered</option>
+                                      <option value="cancelled">Cancelled</option>
+                                    </select>
+                                  </td>
+                                  <td className="px-6 py-4 text-xs text-gray-500">
+                                    {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'N/A'}
+                                  </td>
+                                  <td className="px-6 py-4">
+                                    <div className="flex gap-2">
+                                      <button
+                                        onClick={() => handleUpdateOrderStatus(order._id, 'shipped')}
+                                        className="p-2 text-blue-600 rounded-lg hover:bg-blue-50"
+                                      >
+                                        <BsTruck className="text-lg" />
+                                      </button>
+                                      <button
+                                        onClick={() => handleUpdateOrderStatus(order._id, 'delivered')}
+                                        className="p-2 text-green-600 rounded-lg hover:bg-green-50"
+                                      >
+                                        <BsCheckCircle className="text-lg" />
+                                      </button>
+                                      <button
+                                        onClick={() => openOrderDetails(order)}
+                                        className="px-2 py-1 text-xs font-medium text-orange-700 rounded-lg bg-orange-50 hover:bg-orange-100"
+                                      >
+                                        Details
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="overflow-hidden bg-white border border-gray-100 shadow-sm rounded-2xl">
+                        <div className="overflow-x-auto">
+                          <table className="min-w-full divide-y divide-gray-100">
+                            <thead className="bg-gray-50/80">
+                              <tr>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Order</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Customer</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Details</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Reason</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Image</th>
+                                <th className="px-6 py-3 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                              {returnRequests.map((request, rowIdx) => (
+                                <tr key={request._id} className={`transition-colors hover:bg-orange-50/40 ${rowIdx % 2 === 1 ? 'bg-gray-50/40' : ''}`}>
+                                  <td className="px-6 py-4 text-sm font-medium">#{String(request.orderId || '').slice(-8)}</td>
+                                  <td className="px-6 py-4 text-sm">
+                                    <div>{request.name}</div>
+                                    <div className="text-xs text-gray-500">{request.number}</div>
+                                  </td>
+                                  <td className="px-6 py-4 text-xs text-gray-600">
+                                    <div className="font-medium text-gray-800">{request.itemName || 'Product'}</div>
+                                    <div>Qty: {request.quantity}</div>
+                                    <div className="max-w-xs truncate">{request.address}</div>
+                                  </td>
+                                  <td className="max-w-xs px-6 py-4 text-xs text-gray-600">{request.reason}</td>
+                                  <td className="px-6 py-4">
+                                    {request.image ? (
+                                      <a href={getImageUrl(request.image)} target="_blank" rel="noreferrer" className="text-xs font-medium text-blue-600 hover:underline">View Image</a>
+                                    ) : (
+                                      <span className="text-xs text-gray-400">No image</span>
+                                    )}
+                                  </td>
+                                  <td className="px-6 py-4">
+                                    <span className="inline-flex px-2 py-1 text-xs font-medium rounded-full text-amber-700 bg-amber-100">
+                                      {request.status || 'pending'}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       {/* Mobile Bottom Navigation */}

@@ -103,7 +103,12 @@ setInterval(() => {
     }
 }, 60 * 1000).unref();
 
-export const apiRateLimiter = runRateLimit(apiRateStore, API_RATE_LIMIT_WINDOW_MS, API_RATE_LIMIT_MAX);
+const apiRateLimitMiddleware = runRateLimit(apiRateStore, API_RATE_LIMIT_WINDOW_MS, API_RATE_LIMIT_MAX);
+
+// User sign-in must remain available even after repeated attempts, so bypass
+// the application-wide API limiter for this endpoint.
+export const apiRateLimiter = (req, res, next) =>
+    req.path === '/api/user/login' ? next() : apiRateLimitMiddleware(req, res, next);
 export const authRateLimiter = runRateLimit(authRateStore, AUTH_RATE_LIMIT_WINDOW_MS, AUTH_RATE_LIMIT_MAX);
 
 export const xssProtection = (req, res, next) => {
