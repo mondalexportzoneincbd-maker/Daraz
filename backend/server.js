@@ -488,7 +488,6 @@ app.get('/api/debug/file/:folder/:filename', async (req, res) => {
 });
 
 // ✅ Your existing routes
-app.use('/api/user/login', authRateLimiter);
 app.use('/api/user/register', authRateLimiter);
 app.use('/api/user/admin', authRateLimiter);
 app.use('/api/user/send-reset-otp', authRateLimiter);
