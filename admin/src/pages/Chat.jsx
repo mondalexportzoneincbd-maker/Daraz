@@ -33,9 +33,12 @@ import {
   Menu
 } from 'lucide-react';
 
-const socket = io(BACKEND_URL, { withCredentials: true, transports: ['websocket', 'polling'] });
-
 const Chat = () => {
+  const socket = useMemo(() => io(BACKEND_URL, {
+    withCredentials: true,
+    transports: ['websocket', 'polling'],
+    auth: { token: localStorage.getItem('adminToken') || sessionStorage.getItem('adminToken') || '' },
+  }), []);
   const [tab, setTab] = useState('buyer');
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
@@ -56,11 +59,38 @@ const Chat = () => {
   const [pinnedMessages, setPinnedMessages] = useState([]);
   const [loadingConversations, setLoadingConversations] = useState(false);
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [outgoingCall, setOutgoingCall] = useState(null);
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
   const typingTimeoutRef = useRef(null);
+  const peerRef = useRef(null);
+  const localStreamRef = useRef(null);
+
+  const startCall = async (callType) => {
+    if (tab !== 'buyer' || !activeBuyerId || outgoingCall) return;
+    try {
+      localStreamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true, video: callType === 'video' });
+    } catch {
+      toast.error('Camera or microphone permission is required to call.');
+      return;
+    }
+    socket.emit('call:start', { recipientId: activeBuyerId, callType }, (result) => {
+      if (!result?.ok) localStreamRef.current?.getTracks().forEach((track) => track.stop());
+      if (!result?.ok) return toast.error(result?.error || 'Unable to start the call.');
+      setOutgoingCall({ callId: result.callId, callType, status: 'Ringing' });
+    });
+  };
+
+  const endCall = (notify = true) => {
+    if (notify && outgoingCall?.callId) socket.emit('call:end', { callId: outgoingCall.callId });
+    peerRef.current?.close();
+    peerRef.current = null;
+    localStreamRef.current?.getTracks().forEach((track) => track.stop());
+    localStreamRef.current = null;
+    setOutgoingCall(null);
+  };
 
   const axiosCfg = useMemo(() => ({ withCredentials: true }), []);
 
@@ -324,7 +354,8 @@ const Chat = () => {
 
   useEffect(() => {
     socket.emit('chat:join', { role: 'admin' });
-  }, []);
+    return () => socket.disconnect();
+  }, [socket]);
 
   useEffect(() => {
     const onNewMessage = ({ message, conversationId }) => {
@@ -350,12 +381,39 @@ const Chat = () => {
     const onStatusChange = ({ userId, status }) => {
       setOnlineStatus(prev => ({ ...prev, [userId]: status }));
     };
+    const onCallAnswered = async ({ callId, accepted }) => {
+      if (outgoingCall?.callId !== callId) return;
+      if (!accepted) {
+        toast.info('The user declined the call.');
+        endCall(false);
+      } else {
+        const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+        peer.onicecandidate = ({ candidate }) => candidate && socket.emit('call:signal', { callId, signal: { candidate } });
+        localStreamRef.current?.getTracks().forEach((track) => peer.addTrack(track, localStreamRef.current));
+        peerRef.current = peer;
+        const offer = await peer.createOffer();
+        await peer.setLocalDescription(offer);
+        socket.emit('call:signal', { callId, signal: { description: peer.localDescription } });
+        setOutgoingCall((current) => current ? { ...current, status: 'Connected' } : current);
+      }
+    };
+    const onCallSignal = async ({ callId, signal }) => {
+      if (outgoingCall?.callId !== callId || !peerRef.current) return;
+      if (signal.description) await peerRef.current.setRemoteDescription(signal.description);
+      if (signal.candidate) await peerRef.current.addIceCandidate(signal.candidate);
+    };
+    const onCallEnded = ({ callId }) => {
+      if (outgoingCall?.callId === callId) endCall(false);
+    };
 
     socket.on('chat:new_message_admin', onNewMessage);
     socket.on('chat:new_message_admin_seller', onNewMessage);
     socket.on('chat:message', onNewMessage);
     socket.on('chat:typing', onTyping);
     socket.on('user:status', onStatusChange);
+    socket.on('call:answered', onCallAnswered);
+    socket.on('call:ended', onCallEnded);
+    socket.on('call:signal', onCallSignal);
 
     return () => {
       socket.off('chat:new_message_admin', onNewMessage);
@@ -363,8 +421,11 @@ const Chat = () => {
       socket.off('chat:message', onNewMessage);
       socket.off('chat:typing', onTyping);
       socket.off('user:status', onStatusChange);
+      socket.off('call:answered', onCallAnswered);
+      socket.off('call:ended', onCallEnded);
+      socket.off('call:signal', onCallSignal);
     };
-  }, [activeConversationId, tab]);
+  }, [activeConversationId, tab, outgoingCall, socket]);
 
   const activeTyping = Boolean(typingMap[activeConversationId]);
   const filteredConversations = conversations.filter(conv => {
@@ -581,10 +642,10 @@ const Chat = () => {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button className="p-2 text-gray-500 transition-colors rounded-lg hover:bg-gray-100" title="Voice call">
+                  <button onClick={() => startCall('audio')} disabled={tab !== 'buyer' || !activeBuyerId || Boolean(outgoingCall)} className="p-2 text-gray-500 transition-colors rounded-lg hover:bg-gray-100 disabled:opacity-40" title="Start audio call">
                     <Phone size={18} />
                   </button>
-                  <button className="p-2 text-gray-500 transition-colors rounded-lg hover:bg-gray-100" title="Video call">
+                  <button onClick={() => startCall('video')} disabled={tab !== 'buyer' || !activeBuyerId || Boolean(outgoingCall)} className="p-2 text-gray-500 transition-colors rounded-lg hover:bg-gray-100 disabled:opacity-40" title="Start video call">
                     <Video size={18} />
                   </button>
                   <button className="p-2 text-gray-500 transition-colors rounded-lg hover:bg-gray-100" title="More options">

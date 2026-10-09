@@ -104,6 +104,7 @@ const ChatWidget = () => {
   const [adminTypingTimeout, setAdminTypingTimeout] = useState(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [preChatSubmitted, setPreChatSubmitted] = useState(false);
+  const [incomingCall, setIncomingCall] = useState(null);
   const [preChatForm, setPreChatForm] = useState({
     name: '',
     email: '',
@@ -116,6 +117,34 @@ const ChatWidget = () => {
   const lastTypingEventRef = useRef(0);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
+  const callPeerRef = useRef(null);
+  const callStreamRef = useRef(null);
+
+  const answerCall = async (accepted) => {
+    if (!incomingCall) return;
+    if (!accepted) {
+      socket?.emit('call:answer', { callId: incomingCall.callId, accepted: false });
+      return setIncomingCall(null);
+    }
+    try {
+      callStreamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true, video: incomingCall.callType === 'video' });
+      setIncomingCall((current) => current ? { ...current, accepted: true } : current);
+      // Let React install the signalling listener with the accepted call state first.
+      setTimeout(() => socket?.emit('call:answer', { callId: incomingCall.callId, accepted: true }), 50);
+    } catch {
+      socket?.emit('call:end', { callId: incomingCall.callId });
+      setIncomingCall(null);
+    }
+  };
+
+  const endCall = () => {
+    if (incomingCall?.callId) socket?.emit('call:end', { callId: incomingCall.callId });
+    callPeerRef.current?.close();
+    callPeerRef.current = null;
+    callStreamRef.current?.getTracks().forEach((track) => track.stop());
+    callStreamRef.current = null;
+    setIncomingCall(null);
+  };
 
   // ── Socket ──────────────────────────────────────────────────────────────────
   const socket = useMemo(() => {
@@ -324,14 +353,44 @@ const ChatWidget = () => {
     socket.on('chat:new_message', handleMessage);
     socket.on('chat:message', handleMessage);
     socket.on('chat:typing', handleTyping);
+    const handleIncomingCall = (call) => setIncomingCall(call);
+    const handleCallEnded = ({ callId }) => {
+      if (incomingCall?.callId === callId) endCall();
+    };
+    const handleCallSignal = async ({ callId, signal }) => {
+      if (incomingCall?.callId !== callId || !incomingCall.accepted) return;
+      if (!callPeerRef.current && signal.description?.type === 'offer') {
+        const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+        peer.onicecandidate = ({ candidate }) => candidate && socket.emit('call:signal', { callId, signal: { candidate } });
+        callStreamRef.current?.getTracks().forEach((track) => peer.addTrack(track, callStreamRef.current));
+        callPeerRef.current = peer;
+      }
+      const peer = callPeerRef.current;
+      if (!peer) return;
+      if (signal.description) {
+        await peer.setRemoteDescription(signal.description);
+        if (signal.description.type === 'offer') {
+          const answer = await peer.createAnswer();
+          await peer.setLocalDescription(answer);
+          socket.emit('call:signal', { callId, signal: { description: peer.localDescription } });
+        }
+      }
+      if (signal.candidate) await peer.addIceCandidate(signal.candidate);
+    };
+    socket.on('call:incoming', handleIncomingCall);
+    socket.on('call:ended', handleCallEnded);
+    socket.on('call:signal', handleCallSignal);
 
     return () => {
       socket.off(`chat:new_message_user:${user._id}`, handleMessage);
       socket.off('chat:new_message', handleMessage);
       socket.off('chat:message', handleMessage);
       socket.off('chat:typing', handleTyping);
+      socket.off('call:incoming', handleIncomingCall);
+      socket.off('call:ended', handleCallEnded);
+      socket.off('call:signal', handleCallSignal);
     };
-  }, [socket, user?._id, open, dedupeMessages, conversationId]);
+  }, [socket, user?._id, open, dedupeMessages, conversationId, incomingCall]);
 
   // ── API Calls ─────────────────────────────────────────────────────────────
   const fetchConversation = useCallback(async () => {
@@ -540,6 +599,19 @@ const ChatWidget = () => {
   // ── Main Render ───────────────────────────────────────────────────────────
   return (
     <div className="font-sans">
+      <AnimatePresence>
+        {incomingCall && (
+          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="fixed z-[60] bottom-6 left-6 w-[calc(100%-3rem)] max-w-sm rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-black/10">
+            <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">Incoming {incomingCall.callType} call</p>
+            <h2 className="mt-1 text-lg font-semibold text-gray-900">Support is calling</h2>
+            <p className="mt-1 text-sm text-gray-500">Accept to join the call, or decline to continue chatting.</p>
+            <div className="mt-5 flex gap-3">
+              <button onClick={() => answerCall(false)} className="flex-1 rounded-lg bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100">Decline</button>
+              {incomingCall.accepted ? <button onClick={endCall} className="flex-1 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700">End call</button> : <button onClick={() => answerCall(true)} className="flex-1 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">Accept</button>}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {/* Floating Button */}
       <motion.button
         initial={{ scale: 0 }}

@@ -7,6 +7,8 @@ import cookieParser from 'cookie-parser';
 import 'dotenv/config';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
+import jwt from 'jsonwebtoken';
+import { randomUUID } from 'crypto';
 
 import connectDB from './config/mongodb.js';
 import connectCloudinary from './config/cloudinary.js';
@@ -101,6 +103,7 @@ const io = new Server(server, {
 });
 
 setSocketServer(io);
+const activeCalls = new Map();
 // ✅ Trust proxy (for secure cookies on Render)
 app.set('trust proxy', 1);
 
@@ -264,6 +267,21 @@ const updateRealTimeStats = async () => {
 
 // ✅ Socket.io Connection Handling - REAL-TIME VERSION
 io.on('connection', async (socket) => {
+  // Calls use the authenticated socket identity, never a client-supplied user id.
+  // Chat/visitor sockets may still connect anonymously, but anonymous sockets cannot
+  // participate in call signalling.
+  const token = socket.handshake.auth?.token
+    || socket.handshake.headers.authorization?.replace(/^Bearer\s+/i, '')
+    || socket.handshake.query.token;
+  try {
+    const identity = jwt.verify(token, process.env.JWT_SECRET);
+    socket.data.userId = identity.id ? String(identity.id) : null;
+    socket.data.role = identity.role || 'user';
+    if (socket.data.userId) socket.join(`call:user:${socket.data.userId}`);
+  } catch {
+    socket.data.userId = null;
+    socket.data.role = null;
+  }
   const sessionId = socket.handshake.query.sessionId;
   const isReconnect = socket.handshake.query.isReconnect === 'true';
   const userAgent = socket.handshake.headers['user-agent'];
@@ -319,8 +337,8 @@ io.on('connection', async (socket) => {
   }
 
   socket.on('chat:join', ({ userId, role } = {}) => {
-    if (userId) socket.join(`chat:user:${userId}`);
-    if (role) socket.join(`chat:role:${role}`);
+    if (socket.data.userId) socket.join(`chat:user:${socket.data.userId}`);
+    if (socket.data.role === 'admin' && role === 'admin') socket.join('chat:role:admin');
   });
 
   socket.on('notification:join', ({ userId } = {}) => {
@@ -343,8 +361,59 @@ io.on('connection', async (socket) => {
     });
   });
 
+  socket.on('call:start', ({ recipientId, callType } = {}, acknowledge = () => {}) => {
+    if (socket.data.role !== 'admin' || !socket.data.userId || !recipientId) {
+      return acknowledge({ ok: false, error: 'Only authenticated admins can start calls.' });
+    }
+    if (!['audio', 'video'].includes(callType)) {
+      return acknowledge({ ok: false, error: 'Invalid call type.' });
+    }
+
+    const callId = randomUUID();
+    const call = { callId, adminId: socket.data.userId, userId: String(recipientId), callType };
+    activeCalls.set(callId, call);
+    io.to(`call:user:${call.userId}`).emit('call:incoming', {
+      callId,
+      callType,
+      adminName: 'Support',
+    });
+    acknowledge({ ok: true, callId });
+  });
+
+  socket.on('call:answer', ({ callId, accepted } = {}) => {
+    const call = activeCalls.get(callId);
+    if (!call || socket.data.role === 'admin' || socket.data.userId !== call.userId) return;
+    io.to(`call:user:${call.adminId}`).emit('call:answered', { callId, accepted: Boolean(accepted) });
+    if (!accepted) activeCalls.delete(callId);
+  });
+
+  socket.on('call:signal', ({ callId, signal } = {}) => {
+    const call = activeCalls.get(callId);
+    if (!call || !signal || !socket.data.userId) return;
+    const isAdmin = socket.data.role === 'admin' && socket.data.userId === call.adminId;
+    const isUser = socket.data.role !== 'admin' && socket.data.userId === call.userId;
+    if (!isAdmin && !isUser) return;
+    const destinationId = isAdmin ? call.userId : call.adminId;
+    io.to(`call:user:${destinationId}`).emit('call:signal', { callId, signal });
+  });
+
+  socket.on('call:end', ({ callId } = {}) => {
+    const call = activeCalls.get(callId);
+    if (!call || !socket.data.userId || ![call.adminId, call.userId].includes(socket.data.userId)) return;
+    activeCalls.delete(callId);
+    const destinationId = socket.data.userId === call.adminId ? call.userId : call.adminId;
+    io.to(`call:user:${destinationId}`).emit('call:ended', { callId });
+  });
+
   // Handle disconnect
   socket.on('disconnect', async (reason) => {
+    for (const [callId, call] of activeCalls) {
+      if (socket.data.userId && [call.adminId, call.userId].includes(socket.data.userId)) {
+        activeCalls.delete(callId);
+        const destinationId = socket.data.userId === call.adminId ? call.userId : call.adminId;
+        io.to(`call:user:${destinationId}`).emit('call:ended', { callId });
+      }
+    }
     // Remove from real-time tracking
     connectedClients.delete(socket.id);
 
